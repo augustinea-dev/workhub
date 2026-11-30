@@ -19,8 +19,9 @@ export function ProofViewer({
   mime: string;
   fileName: string;
   overlay?: (page: number) => ReactNode;
-  onPageClick?: (page: number, x: number, y: number, el: HTMLElement) => void;
+  onPageClick?: (page: number, x: number, y: number, w?: number, h?: number) => void;
 }) {
+  const [drag, setDrag] = useState<{ page: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [boxWidth, setBoxWidth] = useState(0);
   const [zoom, setZoom] = useState(0);
@@ -68,11 +69,47 @@ export function ProofViewer({
 
   const width = Math.max(200, Math.floor((boxWidth - 32) * ZOOMS[zoom]));
 
-  const click = (page: number) => (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!onPageClick || (e.target as HTMLElement).closest("[data-proof-pin]")) return;
+  const at = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    onPageClick(page, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.currentTarget);
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), r };
   };
+  const pointer = (page: number) =>
+    onPageClick
+      ? {
+          onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.button !== 0 || (e.target as HTMLElement).closest("[data-proof-pin]")) return;
+            const p = at(e);
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDrag({ page, x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+          },
+          onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+            if (!drag || drag.page !== page) return;
+            const p = at(e);
+            setDrag({ ...drag, x1: p.x, y1: p.y });
+          },
+          onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+            if (!drag || drag.page !== page) return;
+            const p = at(e);
+            setDrag(null);
+            const w = Math.abs(p.x - drag.x0);
+            const h = Math.abs(p.y - drag.y0);
+            if (w * p.r.width < 8 && h * p.r.height < 8) onPageClick(page, drag.x0, drag.y0);
+            else onPageClick(page, Math.min(drag.x0, p.x), Math.min(drag.y0, p.y), w, h);
+          },
+        }
+      : {};
+  const liveBox = (page: number) =>
+    drag && drag.page === page ? (
+      <div
+        className="pointer-events-none absolute z-20 border-2 border-dashed border-sky-600 bg-sky-400/15"
+        style={{
+          left: `${Math.min(drag.x0, drag.x1) * 100}%`,
+          top: `${Math.min(drag.y0, drag.y1) * 100}%`,
+          width: `${Math.abs(drag.x1 - drag.x0) * 100}%`,
+          height: `${Math.abs(drag.y1 - drag.y0) * 100}%`,
+        }}
+      />
+    ) : null;
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -102,21 +139,23 @@ export function ProofViewer({
               <div
                 key={i}
                 data-page={i + 1}
-                onClick={click(i + 1)}
-                className={`relative shrink-0 bg-white shadow ${onPageClick ? "cursor-crosshair" : ""}`}
+                {...pointer(i + 1)}
+                className={`relative shrink-0 select-none bg-white shadow ${onPageClick ? "cursor-crosshair" : ""}`}
                 style={{ width, height: Math.round((width * s.height) / s.width) }}
               >
                 {doc && <PdfPage doc={doc} page={i + 1} width={width} />}
                 {overlay?.(i + 1)}
+                {liveBox(i + 1)}
               </div>
             ))}
           </div>
         ) : (
           <div className="flex justify-center">
-            <div data-page={1} onClick={click(1)} className={`relative shrink-0 shadow ${onPageClick ? "cursor-crosshair" : ""}`} style={{ width }}>
+            <div data-page={1} {...pointer(1)} className={`relative shrink-0 select-none shadow ${onPageClick ? "cursor-crosshair" : ""}`} style={{ width }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={fileName} className="block h-auto w-full select-none" draggable={false} />
               {overlay?.(1)}
+              {liveBox(1)}
             </div>
           </div>
         )}

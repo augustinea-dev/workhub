@@ -5,6 +5,7 @@ import { ConfirmDelete, SubmitButton } from "@/components/client";
 import { ProofUpload } from "@/components/proof-upload";
 import { ProofDecision } from "@/components/proof-decision";
 import { ProofReview, type ReviewComment } from "@/components/proof-review";
+import { ProofReviewers, type ReviewerRow } from "@/components/proof-reviewers";
 import { Flash } from "@/components/ui";
 import { getPeople, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
@@ -56,14 +57,35 @@ export default async function ProofPage({
   const { data: latestOpen } = latestId
     ? await supabase.from("proof_comments").select("id", { count: "exact" }).eq("version_id", latestId).is("parent_id", null).is("resolved_at", null)
     : { data: [] };
+  const [{ data: reviewerData }, { data: decisionData }, { data: projectPeople }] = await Promise.all([
+    supabase.from("proof_reviewers").select("id, profile_id, approver").eq("proof_id", id).order("created_at"),
+    latestId ? supabase.from("proof_decisions").select("profile_id, decision").eq("version_id", latestId) : Promise.resolve({ data: [] }),
+    supabase.from("tasks").select("task_assignees(profile_id)").eq("project_id", proof.task.project.id),
+  ]);
   const isAdmin = me.role === "admin";
   const project = proof.task.project;
   const closed = project.status === "complete" || project.status === "cancelled";
   const canUpload = !closed && (isAdmin || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const status = proofStatus(proof.status);
-  const canDecide = !closed && (isAdmin || project.owner_id === me.id);
+  const canOverride = !closed && (isAdmin || project.owner_id === me.id);
+  const decisions = new Map(((decisionData ?? []) as { profile_id: string; decision: "approved" | "changes_requested" }[]).map((d) => [d.profile_id, d.decision]));
+  const reviewerRows: ReviewerRow[] = ((reviewerData ?? []) as { id: string; profile_id: string; approver: boolean }[]).map((r) => ({
+    id: r.id,
+    profileId: r.profile_id,
+    name: r.profile_id === me.id ? "You" : nameOf(people, r.profile_id),
+    approver: r.approver,
+    decision: decisions.get(r.profile_id) ?? null,
+  }));
+  const amApprover = reviewerRows.some((r) => r.profileId === me.id && r.approver);
+  const canDecide = !closed && (canOverride || amApprover);
+  const onProject = new Set<string>([
+    ...((projectPeople ?? []) as { task_assignees: { profile_id: string }[] }[]).flatMap((t) => t.task_assignees.map((a) => a.profile_id)),
+    ...(project.owner_id ? [project.owner_id] : []),
+  ]);
+  const canManageReviewers = !closed && (isAdmin || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
+  const canComment = canManageReviewers || isAdmin || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
-    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string; body: string; page: number | null; x: number | null; y: number | null; pin: number | null; resolved_at: string | null; created_at: string }[]
+    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; pin: number | null; resolved_at: string | null; created_at: string }[]
   ).map((c) => ({
     id: c.id,
     parent_id: c.parent_id,
@@ -73,6 +95,8 @@ export default async function ProofPage({
     page: c.page,
     x: c.x == null ? null : Number(c.x),
     y: c.y == null ? null : Number(c.y),
+    w: c.w == null ? null : Number(c.w),
+    h: c.h == null ? null : Number(c.h),
     pin: c.pin,
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
@@ -131,6 +155,7 @@ export default async function ProofPage({
               comments={comments}
               canDeleteAny={isAdmin}
               latest={version.id === latestId}
+              canComment={canComment}
             />
           ) : (
             <p className="p-6 text-sm text-stone-500">This proof has no file yet.</p>
@@ -138,11 +163,32 @@ export default async function ProofPage({
         </section>
 
         <div className="grid gap-6 md:grid-cols-3">
+          <section className="card p-4">
+            <h2 className="mb-1 text-sm font-semibold">Reviewers</h2>
+            <p className="mb-3 text-xs text-stone-500">Reviewers comment. Reviewers &amp; Approvers also decide on the latest version.</p>
+            <ProofReviewers
+              proofId={proof.id}
+              reviewers={reviewerRows}
+              people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.full_name, onProject: onProject.has(p.id) }))}
+              rule={(proof as unknown as { decision_rule: "all" | "any" }).decision_rule ?? "all"}
+              canManage={canManageReviewers}
+            />
+          </section>
           {canDecide && (
             <section className="card p-4">
-              <h2 className="mb-1 text-sm font-semibold">Decision</h2>
-              <p className="mb-3 text-xs text-stone-500">Admins and the project owner decide. A new version sets it back to In review.</p>
-              <ProofDecision proofId={proof.id} status={proof.status} openComments={(latestOpen ?? []).length} />
+              <h2 className="mb-1 text-sm font-semibold">{amApprover ? "Your decision" : "Decision"}</h2>
+              <p className="mb-3 text-xs text-stone-500">
+                {amApprover
+                  ? "Your decision on the latest version. The proof's status follows the decision rule."
+                  : "As Admin or project owner, your decision sets the status directly. A new version sets it back to In review."}
+              </p>
+              <ProofDecision
+                proofId={proof.id}
+                status={proof.status}
+                current={amApprover ? (decisions.get(me.id) ?? null) : proof.status}
+                canReset={canOverride}
+                openComments={(latestOpen ?? []).length}
+              />
             </section>
           )}
           {canUpload && (

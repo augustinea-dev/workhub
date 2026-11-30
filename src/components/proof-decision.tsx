@@ -11,14 +11,26 @@ const CHOICES: { value: ProofStatus; label: string; style: string }[] = [
   { value: "in_review", label: "Back to In review", style: "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50" },
 ];
 
-export function ProofDecision({ proofId, status, openComments }: { proofId: string; status: ProofStatus; openComments: number }) {
+export function ProofDecision({
+  proofId,
+  status,
+  current,
+  canReset,
+  openComments,
+}: {
+  proofId: string;
+  status: ProofStatus;
+  current: ProofStatus | null;
+  canReset: boolean;
+  openComments: number;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        {CHOICES.filter((c) => c.value !== status).map((c) => (
+        {CHOICES.filter((c) => c.value !== current && (c.value !== "in_review" || (canReset && status !== "in_review"))).map((c) => (
           <button
             key={c.value}
             type="button"

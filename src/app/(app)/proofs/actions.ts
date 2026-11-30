@@ -97,17 +97,27 @@ async function proofPathFor(supabase: Awaited<ReturnType<typeof createClient>>, 
   return data ? `/proofs/${data.proof_id}` : null;
 }
 
-export async function addProofComment(versionId: string, page: number, x: number, y: number, body: string): Promise<Done> {
+export async function addProofComment(
+  versionId: string,
+  page: number,
+  x: number,
+  y: number,
+  body: string,
+  box?: { w: number; h: number },
+): Promise<Done> {
   await gate();
   const text = body.trim();
   if (!text) return { error: "Write a comment first." };
   if (!(page >= 1 && x >= 0 && x <= 1 && y >= 0 && y <= 1)) return { error: "Place the pin on the proof." };
+  const area = box && box.w > 0 && box.h > 0 ? { w: +Math.min(1 - x, box.w).toFixed(5), h: +Math.min(1 - y, box.h).toFixed(5) } : {};
   const supabase = await createClient();
   const me = await requireProfile();
   const { error } = await supabase
     .from("proof_comments")
-    .insert({ version_id: versionId, page, x: +x.toFixed(5), y: +y.toFixed(5), body: text, author_id: me.id });
-  if (error) return { error: error.message };
+    .insert({ version_id: versionId, page, x: +x.toFixed(5), y: +y.toFixed(5), body: text, author_id: me.id, ...area });
+  if (error) {
+    return { error: error.code === "42501" ? "Only people on this project can comment on its proofs." : error.message };
+  }
   const path = await proofPathFor(supabase, versionId);
   if (path) revalidatePath(path);
   return {};
@@ -147,6 +157,50 @@ export async function decideProof(proofId: string, status: "in_review" | "change
   const supabase = await createClient();
   const { error } = await supabase.rpc("decide_proof", { p_proof: proofId, p_status: status });
   if (error) return { error: error.message };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+export async function addProofReviewer(proofId: string, profileId: string, approver: boolean): Promise<Done> {
+  await gate();
+  if (!profileId) return { error: "Pick someone." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("proof_reviewers").insert({ proof_id: proofId, profile_id: profileId, approver });
+  if (error) return { error: error.code === "23505" ? "They're already on this proof." : error.code === "42501" ? "Only Admins, the project owner and the task's people can add reviewers." : error.message };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+export async function setProofReviewerRole(proofId: string, reviewerId: string, approver: boolean): Promise<Done> {
+  await gate();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("proof_reviewers").update({ approver }).eq("id", reviewerId).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins, the project owner and the task's people can change reviewers." };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+export async function removeProofReviewer(proofId: string, reviewerId: string): Promise<Done> {
+  await gate();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("proof_reviewers").delete().eq("id", reviewerId).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins, the project owner and the task's people can remove reviewers." };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+export async function setProofDecisionRule(proofId: string, rule: "all" | "any"): Promise<Done> {
+  await gate();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("proofs")
+    .update({ decision_rule: rule === "any" ? "any" : "all", updated_at: new Date().toISOString() })
+    .eq("id", proofId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins and the task's people can change this." };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
