@@ -6,16 +6,17 @@ import { formatTimestamp } from "@/lib/dates";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import type { NotificationEvent } from "@/lib/types";
+import { proofingOn } from "@/lib/proofing";
 
 export default async function InboxPage() {
   const me = await requireProfile();
   const supabase = await createClient();
-  const { data } = await supabase
+  let query = supabase
     .from("notification_events")
     .select("id, kind, summary, task_id, project_id, timesheet_id, read_at, created_at")
-    .eq("recipient_id", me.id)
-    .order("created_at", { ascending: false })
-    .limit(100);
+    .eq("recipient_id", me.id);
+  if (!proofingOn(me.role)) query = query.is("proof_id", null);
+  const { data } = await query.order("created_at", { ascending: false }).limit(100);
   const items = (data ?? []) as NotificationEvent[];
   const unread = items.filter((n) => !n.read_at).length;
 

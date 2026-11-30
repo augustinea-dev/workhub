@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { deleteProof, renameProof } from "../actions";
 import { ConfirmDelete, SubmitButton } from "@/components/client";
 import { ProofUpload } from "@/components/proof-upload";
@@ -33,8 +33,12 @@ export default async function ProofPage({
   const { id } = await params;
   const query = await searchParams;
   const me = await requireProfile();
-  if (!proofingOn(me.role)) notFound();
   const supabase = await createClient();
+  if (!proofingOn(me.role)) {
+    const { data: hidden } = await supabase.from("proofs").select("task_id").eq("id", id).maybeSingle();
+    if (!hidden) notFound();
+    redirect(`/tasks/${hidden.task_id}?notice=${encodeURIComponent("Proofing isn't turned on for you yet. Ask an Admin.")}`);
+  }
   const [{ data }, people] = await Promise.all([
     supabase
       .from("proofs")
