@@ -14,12 +14,14 @@ export type ReviewComment = {
   page: number | null;
   x: number | null;
   y: number | null;
+  w: number | null;
+  h: number | null;
   pin: number | null;
   resolved: boolean;
   when: string;
 };
 
-type Draft = { page: number; x: number; y: number };
+type Draft = { page: number; x: number; y: number; w?: number; h?: number };
 
 export function ProofReview({
   versionId,
@@ -29,6 +31,7 @@ export function ProofReview({
   comments,
   canDeleteAny,
   latest,
+  canComment,
 }: {
   versionId: string;
   url: string;
@@ -37,6 +40,7 @@ export function ProofReview({
   comments: ReviewComment[];
   canDeleteAny: boolean;
   latest: boolean;
+  canComment: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -70,8 +74,15 @@ export function ProofReview({
       {shown
         .filter((p) => p.page === page)
         .map((p) => (
+          <div key={p.id} className="contents">
+          {p.w != null && p.h != null && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute z-[5] border-2 ${p.resolved ? "border-stone-400 bg-stone-400/10" : "border-sky-600 bg-sky-400/15"} ${selected === p.id ? "ring-2 ring-sky-300" : ""}`}
+              style={{ left: `${(p.x ?? 0) * 100}%`, top: `${(p.y ?? 0) * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }}
+            />
+          )}
           <button
-            key={p.id}
             type="button"
             data-proof-pin
             data-pin-id={p.id}
@@ -87,7 +98,15 @@ export function ProofReview({
           >
             {p.pin}
           </button>
+          </div>
         ))}
+      {draft?.page === page && draft.w != null && draft.h != null && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-[15] border-2 border-dashed border-amber-500 bg-amber-300/20"
+          style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }}
+        />
+      )}
       {draft?.page === page && (
         <div data-proof-pin className="absolute z-20" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%` }}>
           <span className="absolute grid h-7 w-7 -translate-x-1/2 -translate-y-full place-items-center rounded-full rounded-bl-none border-2 border-white bg-amber-500 text-xs font-bold text-white shadow-md">
@@ -96,7 +115,7 @@ export function ProofReview({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => addProofComment(versionId, draft.page, draft.x, draft.y, text), () => {
+              run(() => addProofComment(versionId, draft.page, draft.x, draft.y, text, draft.w && draft.h ? { w: draft.w, h: draft.h } : undefined), () => {
                 setDraft(null);
                 setText("");
               });
@@ -137,11 +156,15 @@ export function ProofReview({
           mime={mime}
           fileName={fileName}
           overlay={overlay}
-          onPageClick={(page, x, y) => {
-            setSelected(null);
-            setDraft({ page, x, y });
-            setText("");
-          }}
+          onPageClick={
+            canComment
+              ? (page, x, y, w, h) => {
+                  setSelected(null);
+                  setDraft({ page, x, y, w, h });
+                  setText("");
+                }
+              : undefined
+          }
         />
       </div>
       <aside className="flex max-h-[calc(100vh-11rem)] min-w-0 flex-col">
@@ -150,7 +173,11 @@ export function ProofReview({
             Comments <span className="font-normal text-stone-400">· {openCount} open</span>
           </p>
           <p className="mt-0.5 text-xs text-stone-500">
-            {latest ? "Click anywhere on the proof to pin a comment." : "This is an earlier version. Comments here stay with it."}
+            {!canComment
+              ? "Only people on this project can comment."
+              : latest
+                ? "Click to pin a comment, or drag to mark an area."
+                : "This is an earlier version. Comments here stay with it."}
           </p>
           {pins.some((p) => p.resolved) && (
             <label className="mt-2 flex items-center gap-2 text-xs text-stone-600">
@@ -197,7 +224,7 @@ export function ProofReview({
                       )}
                     </div>
                   ))}
-                  <ReplyBox onSend={(body, done) => run(() => replyProofComment(versionId, p.id, body), done)} pending={pending} />
+                  {canComment && <ReplyBox onSend={(body, done) => run(() => replyProofComment(versionId, p.id, body), done)} pending={pending} />}
                   <div className="mt-1 flex gap-3 text-xs">
                     <button type="button" onClick={() => run(() => resolveProofComment(p.id, !p.resolved))} className="font-medium text-blue-700 hover:underline">
                       {p.resolved ? "Reopen" : "Resolve"}
