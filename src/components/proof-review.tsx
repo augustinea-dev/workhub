@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addProofComment, deleteProofComment, replyProofComment, resolveProofComment } from "@/app/(app)/proofs/actions";
+import type { MentionPerson, MentionTeam } from "@/components/mention-composer";
+import { MentionTextarea, type MentionValue } from "@/components/mention-textarea";
 import { ProofViewer } from "@/components/proof-viewer";
 
 export type ReviewComment = {
@@ -16,12 +18,16 @@ export type ReviewComment = {
   y: number | null;
   w: number | null;
   h: number | null;
+  style: "box" | "highlight";
   pin: number | null;
   resolved: boolean;
   when: string;
 };
 
 type Draft = { page: number; x: number; y: number; w?: number; h?: number };
+type Mark = "box" | "highlight";
+
+const EMPTY: MentionValue = { text: "", mentions: [] };
 
 export function ProofReview({
   versionId,
@@ -32,6 +38,8 @@ export function ProofReview({
   canDeleteAny,
   latest,
   canComment,
+  people,
+  teams,
 }: {
   versionId: string;
   url: string;
@@ -41,11 +49,14 @@ export function ProofReview({
   canDeleteAny: boolean;
   latest: boolean;
   canComment: boolean;
+  people: MentionPerson[];
+  teams: MentionTeam[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState<MentionValue>(EMPTY);
+  const [mark, setMark] = useState<Mark>("highlight");
   const [selected, setSelected] = useState<string | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +89,11 @@ export function ProofReview({
           {p.w != null && p.h != null && (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute z-[5] border-2 ${p.resolved ? "border-stone-400 bg-stone-400/10" : "border-sky-600 bg-sky-400/15"} ${selected === p.id ? "ring-2 ring-sky-300" : ""}`}
+              className={`pointer-events-none absolute z-[5] ${
+                p.style === "highlight"
+                  ? `mix-blend-multiply ${p.resolved ? "bg-stone-300/40" : "bg-yellow-300/60"}`
+                  : `border-2 ${p.resolved ? "border-stone-400 bg-stone-400/10" : "border-sky-600 bg-sky-400/15"}`
+              } ${selected === p.id ? "ring-2 ring-sky-300" : ""}`}
               style={{ left: `${(p.x ?? 0) * 100}%`, top: `${(p.y ?? 0) * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }}
             />
           )}
@@ -103,7 +118,7 @@ export function ProofReview({
       {draft?.page === page && draft.w != null && draft.h != null && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-[15] border-2 border-dashed border-amber-500 bg-amber-300/20"
+          className={`pointer-events-none absolute z-[15] ${mark === "highlight" ? "bg-yellow-300/60 mix-blend-multiply" : "border-2 border-dashed border-amber-500 bg-amber-300/20"}`}
           style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }}
         />
       )}
@@ -115,29 +130,42 @@ export function ProofReview({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => addProofComment(versionId, draft.page, draft.x, draft.y, text, draft.w && draft.h ? { w: draft.w, h: draft.h } : undefined), () => {
-                setDraft(null);
-                setText("");
-              });
+              run(
+                () =>
+                  addProofComment(
+                    versionId,
+                    draft.page,
+                    draft.x,
+                    draft.y,
+                    text.text,
+                    draft.w && draft.h ? { w: draft.w, h: draft.h, style: mark } : undefined,
+                    text.mentions,
+                  ),
+                () => {
+                  setDraft(null);
+                  setText(EMPTY);
+                },
+              );
             }}
             className={`absolute top-2 w-72 rounded-lg border border-stone-200 bg-white p-3 shadow-lg ${draft.x > 0.6 ? "right-0" : "left-0"}`}
           >
             <label className="label" htmlFor="pin-text">Comment</label>
-            <textarea
+            <MentionTextarea
               id="pin-text"
               autoFocus
-              rows={3}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
+              people={people}
+              teams={teams}
+              label="Comment"
+              placeholder="What should change here? Type @ to mention someone."
               onKeyDown={(e) => {
                 if (e.key === "Escape") setDraft(null);
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
               }}
-              className="input w-full"
-              placeholder="What should change here?"
             />
             <div className="mt-2 flex items-center gap-2">
-              <button type="submit" disabled={pending || !text.trim()} className="btn-primary px-3 py-1.5 text-sm disabled:opacity-50">
+              <button type="submit" disabled={pending || !text.text.trim()} className="btn-primary px-3 py-1.5 text-sm disabled:opacity-50">
                 {pending ? "Saving…" : "Add comment"}
               </button>
               <button type="button" onClick={() => setDraft(null)} className="btn px-3 py-1.5 text-sm">Cancel</button>
@@ -161,7 +189,7 @@ export function ProofReview({
               ? (page, x, y, w, h) => {
                   setSelected(null);
                   setDraft({ page, x, y, w, h });
-                  setText("");
+                  setText(EMPTY);
                 }
               : undefined
           }
@@ -176,9 +204,26 @@ export function ProofReview({
             {!canComment
               ? "Only people on this project can comment."
               : latest
-                ? "Click to pin a comment, or drag to mark an area."
+                ? "Click to pin a comment, or drag across an area to mark it."
                 : "This is an earlier version. Comments here stay with it."}
           </p>
+          {canComment && (
+            <div className="mt-2 flex items-center gap-2 text-xs text-stone-600" role="group" aria-label="Drag marks an area as">
+              <span>Drag to</span>
+              {(["highlight", "box"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMark(m)}
+                  aria-pressed={mark === m}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium ${mark === m ? "bg-stone-900 text-white" : "border border-stone-300 hover:bg-stone-50"}`}
+                >
+                  <span aria-hidden="true" className={`h-2.5 w-3.5 rounded-sm ${m === "highlight" ? "bg-yellow-300" : "border-2 border-sky-600"}`} />
+                  {m === "highlight" ? "Highlight" : "Outline"}
+                </button>
+              ))}
+            </div>
+          )}
           {pins.some((p) => p.resolved) && (
             <label className="mt-2 flex items-center gap-2 text-xs text-stone-600">
               <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
@@ -224,7 +269,14 @@ export function ProofReview({
                       )}
                     </div>
                   ))}
-                  {canComment && <ReplyBox onSend={(body, done) => run(() => replyProofComment(versionId, p.id, body), done)} pending={pending} />}
+                  {canComment && (
+                    <ReplyBox
+                      people={people}
+                      teams={teams}
+                      onSend={(v, done) => run(() => replyProofComment(versionId, p.id, v.text, v.mentions), done)}
+                      pending={pending}
+                    />
+                  )}
                   <div className="mt-1 flex gap-3 text-xs">
                     <button type="button" onClick={() => run(() => resolveProofComment(p.id, !p.resolved))} className="font-medium text-blue-700 hover:underline">
                       {p.resolved ? "Reopen" : "Resolve"}
@@ -245,9 +297,19 @@ export function ProofReview({
   );
 }
 
-function ReplyBox({ onSend, pending }: { onSend: (body: string, done: () => void) => void; pending: boolean }) {
+function ReplyBox({
+  onSend,
+  pending,
+  people,
+  teams,
+}: {
+  onSend: (v: MentionValue, done: () => void) => void;
+  pending: boolean;
+  people: MentionPerson[];
+  teams: MentionTeam[];
+}) {
   const [open, setOpen] = useState(false);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState<MentionValue>(EMPTY);
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="mt-1 text-xs font-medium text-stone-600 hover:text-stone-900">
@@ -259,15 +321,15 @@ function ReplyBox({ onSend, pending }: { onSend: (body: string, done: () => void
       onSubmit={(e) => {
         e.preventDefault();
         onSend(body, () => {
-          setBody("");
+          setBody(EMPTY);
           setOpen(false);
         });
       }}
       className="mt-2"
     >
-      <textarea autoFocus rows={2} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Reply" className="input w-full text-sm" />
+      <MentionTextarea autoFocus rows={2} value={body} onChange={setBody} people={people} teams={teams} label="Reply" className="input w-full text-sm" />
       <div className="mt-1 flex gap-2">
-        <button type="submit" disabled={pending || !body.trim()} className="btn-primary px-2.5 py-1 text-xs disabled:opacity-50">Reply</button>
+        <button type="submit" disabled={pending || !body.text.trim()} className="btn-primary px-2.5 py-1 text-xs disabled:opacity-50">Reply</button>
         <button type="button" onClick={() => setOpen(false)} className="btn px-2.5 py-1 text-xs">Cancel</button>
       </div>
     </form>

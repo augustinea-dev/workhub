@@ -103,7 +103,8 @@ export async function addProofComment(
   x: number,
   y: number,
   body: string,
-  box?: { w: number; h: number },
+  box?: { w: number; h: number; style?: "box" | "highlight" },
+  mentions: string[] = [],
 ): Promise<Done> {
   await gate();
   const text = body.trim();
@@ -114,7 +115,17 @@ export async function addProofComment(
   const me = await requireProfile();
   const { error } = await supabase
     .from("proof_comments")
-    .insert({ version_id: versionId, page, x: +x.toFixed(5), y: +y.toFixed(5), body: text, author_id: me.id, ...area });
+    .insert({
+      version_id: versionId,
+      page,
+      x: +x.toFixed(5),
+      y: +y.toFixed(5),
+      body: text,
+      author_id: me.id,
+      mentions: [...new Set(mentions)],
+      ...area,
+      ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
+    });
   if (error) {
     return { error: error.code === "42501" ? "Only people on this project can comment on its proofs." : error.message };
   }
@@ -123,13 +134,13 @@ export async function addProofComment(
   return {};
 }
 
-export async function replyProofComment(versionId: string, parentId: string, body: string): Promise<Done> {
+export async function replyProofComment(versionId: string, parentId: string, body: string, mentions: string[] = []): Promise<Done> {
   await gate();
   const text = body.trim();
   if (!text) return { error: "Write a reply first." };
   const supabase = await createClient();
   const me = await requireProfile();
-  const { error } = await supabase.from("proof_comments").insert({ version_id: versionId, parent_id: parentId, body: text, author_id: me.id });
+  const { error } = await supabase.from("proof_comments").insert({ version_id: versionId, parent_id: parentId, body: text, author_id: me.id, mentions: [...new Set(mentions)] });
   if (error) return { error: error.message };
   const path = await proofPathFor(supabase, versionId);
   if (path) revalidatePath(path);
@@ -197,6 +208,20 @@ export async function setProofDecisionRule(proofId: string, rule: "all" | "any")
   const { data, error } = await supabase
     .from("proofs")
     .update({ decision_rule: rule === "any" ? "any" : "all", updated_at: new Date().toISOString() })
+    .eq("id", proofId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins and the task's people can change this." };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+export async function setProofSignoff(proofId: string, needed: boolean): Promise<Done> {
+  await gate();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("proofs")
+    .update({ needs_signoff: needed, updated_at: new Date().toISOString() })
     .eq("id", proofId)
     .select("id");
   if (error) return { error: error.message };

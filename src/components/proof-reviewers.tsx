@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addProofReviewer, removeProofReviewer, setProofDecisionRule, setProofReviewerRole } from "@/app/(app)/proofs/actions";
+import { addProofReviewer, removeProofReviewer, setProofDecisionRule, setProofReviewerRole, setProofSignoff } from "@/app/(app)/proofs/actions";
 
 export type ReviewerRow = { id: string; profileId: string; name: string; approver: boolean; decision: "approved" | "changes_requested" | null };
 
@@ -17,12 +17,14 @@ export function ProofReviewers({
   people,
   rule,
   canManage,
+  needsSignoff,
 }: {
   proofId: string;
   reviewers: ReviewerRow[];
   people: { id: string; name: string; onProject: boolean }[];
   rule: "all" | "any";
   canManage: boolean;
+  needsSignoff: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -51,6 +53,7 @@ export function ProofReviewers({
         <p className="mb-2 text-xs text-stone-600">
           Approved by {done} of {approvers.length} approver{approvers.length === 1 ? "" : "s"} ·{" "}
           {rule === "all" ? "everyone must approve" : "one approval is enough"}
+          {needsSignoff && " · then final sign-off"}
         </p>
       )}
       {reviewers.length === 0 ? (
@@ -144,6 +147,19 @@ export function ProofReviewers({
               One approval is enough
             </label>
           </fieldset>
+          <label className="mt-3 flex items-start gap-2 text-xs text-stone-700">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={needsSignoff}
+              disabled={pending}
+              onChange={(e) => run(() => setProofSignoff(proofId, e.target.checked))}
+            />
+            <span>
+              <span className="font-medium">Needs final sign-off</span> from an Admin or the project owner. Approvers&apos; approval makes it
+              Ready for sign-off.
+            </span>
+          </label>
         </>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
