@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { decideProof } from "@/app/(app)/proofs/actions";
 import type { ProofStatus } from "@/lib/proofing";
 
-const CHOICES: { value: ProofStatus; label: string; style: string }[] = [
+type Choice = "in_review" | "changes_requested" | "approved";
+
+const CHOICES: { value: Choice; label: string; style: string }[] = [
   { value: "approved", label: "Approve", style: "bg-emerald-700 text-white hover:bg-emerald-800" },
   { value: "changes_requested", label: "Request changes", style: "bg-amber-500 text-white hover:bg-amber-600" },
   { value: "in_review", label: "Back to In review", style: "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50" },
@@ -45,7 +47,7 @@ export function ProofDecision({
             }
             className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${c.style}`}
           >
-            {c.label}
+            {c.value === "approved" && status === "ready_for_signoff" && canReset ? "Sign off and approve" : c.label}
           </button>
         ))}
       </div>

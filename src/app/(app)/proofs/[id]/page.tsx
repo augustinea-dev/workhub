@@ -7,7 +7,7 @@ import { ProofDecision } from "@/components/proof-decision";
 import { ProofReview, type ReviewComment } from "@/components/proof-review";
 import { ProofReviewers, type ReviewerRow } from "@/components/proof-reviewers";
 import { Flash } from "@/components/ui";
-import { getPeople, nameOf, sp } from "@/lib/data";
+import { getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
 import { PROOF_BUCKET, proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
 import { requireProfile } from "@/lib/session";
@@ -48,6 +48,7 @@ export default async function ProofPage({
     getPeople(),
   ]);
   if (!data) notFound();
+  const teams = await getTeams();
   const proof = data as unknown as Row;
   const versions = [...proof.proof_versions].sort((a, b) => b.number - a.number);
   const wanted = Number.parseInt(sp(query.v) ?? "", 10);
@@ -89,7 +90,7 @@ export default async function ProofPage({
   const canManageReviewers = !closed && (isAdmin || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const canComment = canManageReviewers || isAdmin || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
-    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; pin: number | null; resolved_at: string | null; created_at: string }[]
+    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string }[]
   ).map((c) => ({
     id: c.id,
     parent_id: c.parent_id,
@@ -101,6 +102,7 @@ export default async function ProofPage({
     y: c.y == null ? null : Number(c.y),
     w: c.w == null ? null : Number(c.w),
     h: c.h == null ? null : Number(c.h),
+    style: c.style === "highlight" ? "highlight" : "box",
     pin: c.pin,
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
@@ -160,6 +162,8 @@ export default async function ProofPage({
               canDeleteAny={isAdmin}
               latest={version.id === latestId}
               canComment={canComment}
+              people={people.filter((p) => p.active && p.id !== me.id).map((p) => ({ id: p.id, name: p.full_name, email: p.email }))}
+              teams={teams.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, memberIds: t.member_ids }))}
             />
           ) : (
             <p className="p-6 text-sm text-stone-500">This proof has no file yet.</p>
@@ -176,15 +180,18 @@ export default async function ProofPage({
               people={people.filter((p) => p.active).map((p) => ({ id: p.id, name: p.full_name, onProject: onProject.has(p.id) }))}
               rule={(proof as unknown as { decision_rule: "all" | "any" }).decision_rule ?? "all"}
               canManage={canManageReviewers}
+              needsSignoff={(proof as unknown as { needs_signoff: boolean }).needs_signoff ?? false}
             />
           </section>
           {canDecide && (
             <section className="card p-4">
               <h2 className="mb-1 text-sm font-semibold">{amApprover ? "Your decision" : "Decision"}</h2>
               <p className="mb-3 text-xs text-stone-500">
-                {amApprover
-                  ? "Your decision on the latest version. The proof's status follows the decision rule."
-                  : "As Admin or project owner, your decision sets the status directly. A new version sets it back to In review."}
+                {proof.status === "ready_for_signoff" && canOverride
+                  ? "The approvers have approved. Your sign-off gives the final approval."
+                  : amApprover
+                    ? "Your decision on the latest version. The proof's status follows the decision rule."
+                    : "As Admin or project owner, your decision sets the status directly. A new version sets it back to In review."}
               </p>
               <ProofDecision
                 proofId={proof.id}

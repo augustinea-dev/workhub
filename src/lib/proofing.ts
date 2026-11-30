@@ -9,11 +9,12 @@ export const PROOF_TYPES: Record<string, string> = {
   "image/webp": "webp",
 };
 
-export type ProofStatus = "in_review" | "changes_requested" | "approved";
+export type ProofStatus = "in_review" | "changes_requested" | "ready_for_signoff" | "approved";
 
 export const PROOF_STATUSES: { value: ProofStatus; label: string; tone: string }[] = [
   { value: "in_review", label: "In review", tone: "bg-sky-100 text-sky-900" },
   { value: "changes_requested", label: "Changes requested", tone: "bg-amber-100 text-amber-900" },
+  { value: "ready_for_signoff", label: "Ready for sign-off", tone: "bg-violet-100 text-violet-900" },
   { value: "approved", label: "Approved", tone: "bg-emerald-100 text-emerald-900" },
 ];
 
