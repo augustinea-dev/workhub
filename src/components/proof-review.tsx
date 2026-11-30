@@ -19,6 +19,8 @@ export type ReviewComment = {
   w: number | null;
   h: number | null;
   style: "box" | "highlight";
+  internal: boolean;
+  guest: boolean;
   pin: number | null;
   resolved: boolean;
   when: string;
@@ -28,6 +30,14 @@ type Draft = { page: number; x: number; y: number; w?: number; h?: number };
 type Mark = "box" | "highlight";
 
 const EMPTY: MentionValue = { text: "", mentions: [] };
+
+type Done = { error?: string };
+export type ReviewActions = {
+  add: (page: number, x: number, y: number, body: string, box?: { w: number; h: number; style?: Mark }, mentions?: string[], internal?: boolean) => Promise<Done>;
+  reply: (parentId: string, body: string, mentions?: string[]) => Promise<Done>;
+  resolve?: (id: string, resolved: boolean) => Promise<Done>;
+  remove?: (id: string) => Promise<Done>;
+};
 
 export function ProofReview({
   versionId,
@@ -40,6 +50,8 @@ export function ProofReview({
   canComment,
   people,
   teams,
+  actions,
+  canInternal = false,
 }: {
   versionId: string;
   url: string;
@@ -51,7 +63,16 @@ export function ProofReview({
   canComment: boolean;
   people: MentionPerson[];
   teams: MentionTeam[];
+  actions?: ReviewActions;
+  canInternal?: boolean;
 }) {
+  const api: ReviewActions = actions ?? {
+    add: (page, x, y, body, box, mentions, internal) => addProofComment(versionId, page, x, y, body, box, mentions, internal),
+    reply: (parentId, body, mentions) => replyProofComment(versionId, parentId, body, mentions),
+    resolve: (id, resolved) => resolveProofComment(id, resolved),
+    remove: (id) => deleteProofComment(id),
+  };
+  const [internal, setInternal] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -132,14 +153,14 @@ export function ProofReview({
               e.preventDefault();
               run(
                 () =>
-                  addProofComment(
-                    versionId,
+                  api.add(
                     draft.page,
                     draft.x,
                     draft.y,
                     text.text,
                     draft.w && draft.h ? { w: draft.w, h: draft.h, style: mark } : undefined,
                     text.mentions,
+                    canInternal && internal,
                   ),
                 () => {
                   setDraft(null);
@@ -164,6 +185,12 @@ export function ProofReview({
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
               }}
             />
+            {canInternal && (
+              <label className="mt-2 flex items-center gap-1.5 text-xs text-stone-600">
+                <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+                Internal (hidden from guests)
+              </label>
+            )}
             <div className="mt-2 flex items-center gap-2">
               <button type="submit" disabled={pending || !text.text.trim()} className="btn-primary px-3 py-1.5 text-sm disabled:opacity-50">
                 {pending ? "Saving…" : "Add comment"}
@@ -254,16 +281,19 @@ export function ProofReview({
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-stone-500">
                     <span className="font-medium text-stone-800">{p.author}</span> · {p.when} · page {p.page}
+                    {p.guest && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900">Guest</span>}
+                    {p.internal && <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">Internal</span>}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-stone-900">{p.body}</p>
                   {replies(p.id).map((r) => (
                     <div key={r.id} className="mt-2 border-l-2 border-stone-200 pl-2">
                       <p className="text-xs text-stone-500">
                         <span className="font-medium text-stone-800">{r.author}</span> · {r.when}
+                        {r.guest && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900">Guest</span>}
                       </p>
                       <p className="whitespace-pre-wrap break-words text-sm text-stone-800">{r.body}</p>
-                      {(r.mine || canDeleteAny) && (
-                        <button type="button" onClick={() => run(() => deleteProofComment(r.id))} className="text-xs text-stone-500 hover:text-red-700">
+                      {api.remove && (r.mine || canDeleteAny) && (
+                        <button type="button" onClick={() => run(() => api.remove!(r.id))} className="text-xs text-stone-500 hover:text-red-700">
                           Delete
                         </button>
                       )}
@@ -273,16 +303,18 @@ export function ProofReview({
                     <ReplyBox
                       people={people}
                       teams={teams}
-                      onSend={(v, done) => run(() => replyProofComment(versionId, p.id, v.text, v.mentions), done)}
+                      onSend={(v, done) => run(() => api.reply(p.id, v.text, v.mentions), done)}
                       pending={pending}
                     />
                   )}
                   <div className="mt-1 flex gap-3 text-xs">
-                    <button type="button" onClick={() => run(() => resolveProofComment(p.id, !p.resolved))} className="font-medium text-blue-700 hover:underline">
-                      {p.resolved ? "Reopen" : "Resolve"}
-                    </button>
-                    {(p.mine || canDeleteAny) && (
-                      <button type="button" onClick={() => run(() => deleteProofComment(p.id))} className="text-stone-500 hover:text-red-700">
+                    {api.resolve && (
+                      <button type="button" onClick={() => run(() => api.resolve!(p.id, !p.resolved))} className="font-medium text-blue-700 hover:underline">
+                        {p.resolved ? "Reopen" : "Resolve"}
+                      </button>
+                    )}
+                    {api.remove && (p.mine || canDeleteAny) && (
+                      <button type="button" onClick={() => run(() => api.remove!(p.id))} className="text-stone-500 hover:text-red-700">
                         Delete
                       </button>
                     )}
