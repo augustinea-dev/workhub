@@ -6,6 +6,7 @@ import { ProofUpload } from "@/components/proof-upload";
 import { ProofDecision } from "@/components/proof-decision";
 import { ProofReview, type ReviewComment } from "@/components/proof-review";
 import { ProofReviewers, type ReviewerRow } from "@/components/proof-reviewers";
+import { ProofGuests, type GuestRow } from "@/components/proof-guests";
 import { Flash } from "@/components/ui";
 import { getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
@@ -62,18 +63,35 @@ export default async function ProofPage({
   const { data: latestOpen } = latestId
     ? await supabase.from("proof_comments").select("id", { count: "exact" }).eq("version_id", latestId).is("parent_id", null).is("resolved_at", null)
     : { data: [] };
-  const [{ data: reviewerData }, { data: decisionData }, { data: projectPeople }] = await Promise.all([
+  const [{ data: reviewerData }, { data: decisionData }, { data: projectPeople }, { data: guestData }] = await Promise.all([
     supabase.from("proof_reviewers").select("id, profile_id, approver").eq("proof_id", id).order("created_at"),
     latestId ? supabase.from("proof_decisions").select("profile_id, decision").eq("version_id", latestId) : Promise.resolve({ data: [] }),
     supabase.from("tasks").select("task_assignees(profile_id)").eq("project_id", proof.task.project.id),
+    supabase.from("proof_guests").select("id, name, email, company, approver, expires_at, revoked_at, last_seen_at").eq("proof_id", id).order("created_at"),
   ]);
+  const guestRaw = (guestData ?? []) as { id: string; name: string; email: string; company: string | null; approver: boolean; expires_at: string; revoked_at: string | null; last_seen_at: string | null }[];
+  const guestName = new Map(guestRaw.map((g) => [g.id, `${g.name}${g.company ? ` (${g.company})` : ""}`]));
   const isAdmin = me.role === "admin";
   const project = proof.task.project;
   const closed = project.status === "complete" || project.status === "cancelled";
   const canUpload = !closed && (isAdmin || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const status = proofStatus(proof.status);
   const canOverride = !closed && (isAdmin || project.owner_id === me.id);
-  const decisions = new Map(((decisionData ?? []) as { profile_id: string; decision: "approved" | "changes_requested" }[]).map((d) => [d.profile_id, d.decision]));
+  const decisionRows = (decisionData ?? []) as { profile_id: string | null; guest_id: string | null; decision: "approved" | "changes_requested" }[];
+  const decisions = new Map(decisionRows.filter((d) => d.profile_id).map((d) => [d.profile_id as string, d.decision]));
+  const guestDecisions = new Map(decisionRows.filter((d) => d.guest_id).map((d) => [d.guest_id as string, d.decision]));
+  const now = Date.now();
+  const guestRows: GuestRow[] = guestRaw.map((g) => ({
+    id: g.id,
+    name: g.name,
+    email: g.email,
+    company: g.company,
+    approver: g.approver,
+    state: g.revoked_at ? "revoked" : new Date(g.expires_at).getTime() < now ? "expired" : "active",
+    expires: formatDate(g.expires_at.slice(0, 10)),
+    lastSeen: g.last_seen_at ? formatTimestamp(g.last_seen_at) : null,
+    decision: guestDecisions.get(g.id) ?? null,
+  }));
   const reviewerRows: ReviewerRow[] = ((reviewerData ?? []) as { id: string; profile_id: string; approver: boolean }[]).map((r) => ({
     id: r.id,
     profileId: r.profile_id,
@@ -90,12 +108,14 @@ export default async function ProofPage({
   const canManageReviewers = !closed && (isAdmin || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const canComment = canManageReviewers || isAdmin || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
-    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string }[]
+    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string }[]
   ).map((c) => ({
     id: c.id,
     parent_id: c.parent_id,
-    author: c.author_id === me.id ? "You" : nameOf(people, c.author_id),
-    mine: c.author_id === me.id,
+    author: c.guest_id ? (guestName.get(c.guest_id) ?? "Guest") : c.author_id === me.id ? "You" : nameOf(people, c.author_id ?? ""),
+    mine: !!c.author_id && c.author_id === me.id,
+    guest: !!c.guest_id,
+    internal: !!c.internal,
     body: c.body,
     page: c.page,
     x: c.x == null ? null : Number(c.x),
@@ -122,7 +142,10 @@ export default async function ProofPage({
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.tone}`}>{status.label}</span>
         {proof.decided_at && (
           <span className="text-xs text-stone-500">
-            by {nameOf(people, proof.decided_by ?? "")} on {formatDate(proof.decided_at.slice(0, 10))}
+            by {(proof as unknown as { decided_guest_id: string | null }).decided_guest_id
+              ? `${guestName.get((proof as unknown as { decided_guest_id: string }).decided_guest_id) ?? "a guest"} (guest)`
+              : nameOf(people, proof.decided_by ?? "")}{" "}
+            on {formatDate(proof.decided_at.slice(0, 10))}
           </span>
         )}
       </div>
@@ -164,6 +187,7 @@ export default async function ProofPage({
               canComment={canComment}
               people={people.filter((p) => p.active && p.id !== me.id).map((p) => ({ id: p.id, name: p.full_name, email: p.email }))}
               teams={teams.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, memberIds: t.member_ids }))}
+              canInternal={guestRows.length > 0}
             />
           ) : (
             <p className="p-6 text-sm text-stone-500">This proof has no file yet.</p>
@@ -183,6 +207,15 @@ export default async function ProofPage({
               needsSignoff={(proof as unknown as { needs_signoff: boolean }).needs_signoff ?? false}
             />
           </section>
+          {(canOverride || guestRows.length > 0) && (
+            <section className="card p-4">
+              <h2 className="mb-1 text-sm font-semibold">Guests</h2>
+              <p className="mb-3 text-xs text-stone-500">
+                People outside Augustine review from a private link, without a Workhub account. They see the latest version and comments not marked Internal.
+              </p>
+              <ProofGuests proofId={proof.id} guests={guestRows} canManage={canOverride} />
+            </section>
+          )}
           {canDecide && (
             <section className="card p-4">
               <h2 className="mb-1 text-sm font-semibold">{amApprover ? "Your decision" : "Decision"}</h2>

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, proofingOn } from "@/lib/proofing";
+import { GUEST_LINK_DAYS, guestLink, newGuestToken } from "@/lib/proof-guests";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Uploaded = { path: string; fileName: string; mimeType: string; size: number };
 type Result = { error?: string; proofId?: string };
@@ -105,6 +107,7 @@ export async function addProofComment(
   body: string,
   box?: { w: number; h: number; style?: "box" | "highlight" },
   mentions: string[] = [],
+  internal = false,
 ): Promise<Done> {
   await gate();
   const text = body.trim();
@@ -123,6 +126,7 @@ export async function addProofComment(
       body: text,
       author_id: me.id,
       mentions: [...new Set(mentions)],
+      internal,
       ...area,
       ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
     });
@@ -226,6 +230,71 @@ export async function setProofSignoff(proofId: string, needed: boolean): Promise
     .select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Only Admins and the task's people can change this." };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
+}
+
+async function logGuest(guestId: string, proofId: string, action: "invited" | "new_link" | "revoked") {
+  await createServiceClient()?.from("proof_guest_log").insert({ guest_id: guestId, proof_id: proofId, action });
+}
+
+export async function inviteProofGuest(
+  proofId: string,
+  input: { name: string; email: string; company: string; approver: boolean },
+): Promise<Done & { link?: string }> {
+  const me = await gate();
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name) return { error: "Add the guest's name." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Add a valid email address." };
+  if (email.endsWith("@augustineagency.com")) return { error: "Augustine staff should be added as reviewers, not guests." };
+  const { token, hash } = newGuestToken();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("proof_guests")
+    .insert({
+      proof_id: proofId,
+      name,
+      email,
+      company: input.company.trim() || null,
+      approver: input.approver,
+      token_hash: hash,
+      expires_at: new Date(Date.now() + GUEST_LINK_DAYS * 86400000).toISOString(),
+      invited_by: me.id,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    return { error: error?.code === "23505" ? "That email is already a guest on this proof. Use New link instead." : error?.code === "42501" ? "Only Admins and the project owner can invite guests." : (error?.message ?? "Couldn't add the guest.") };
+  }
+  await logGuest(data.id, proofId, "invited");
+  revalidatePath(`/proofs/${proofId}`);
+  return { link: guestLink(token) };
+}
+
+export async function newProofGuestLink(proofId: string, guestId: string): Promise<Done & { link?: string }> {
+  await gate();
+  const { token, hash } = newGuestToken();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("proof_guests")
+    .update({ token_hash: hash, revoked_at: null, expires_at: new Date(Date.now() + GUEST_LINK_DAYS * 86400000).toISOString() })
+    .eq("id", guestId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins and the project owner can manage guests." };
+  await logGuest(guestId, proofId, "new_link");
+  revalidatePath(`/proofs/${proofId}`);
+  return { link: guestLink(token) };
+}
+
+export async function revokeProofGuest(proofId: string, guestId: string): Promise<Done> {
+  await gate();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("proof_guests").update({ revoked_at: new Date().toISOString() }).eq("id", guestId).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins and the project owner can manage guests." };
+  await logGuest(guestId, proofId, "revoked");
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
