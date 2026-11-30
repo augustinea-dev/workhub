@@ -248,6 +248,7 @@ People hold one or more **job roles** (Designer, Copywriter, Web Ops, Client Par
 - Admins can rename and delete a proof (deleting removes its files, versions and comments).
 - **Proofs page** (sidebar): every proof with its project, task, latest version, open comments on that version and status; filter Not approved (default), In review, Changes requested, Approved or All.
 - **Notices** (Inbox, marked Proof): a new version (v2 and later), a new comment or reply, and a decision go to the task's people, the project owner and whoever added the proof (a reply also reaches the comment's author), never to the person who did it. Opening one goes to the proof. Projects in Planning stay quiet.
+- **While proofing is off for someone** (for example `PROOFING=admins` and they're a User), their proof notices are hidden from the Inbox and its count, and an old proof link takes them to the task with a note instead of a "not found" page.
 
 ## Exports (CSV)
 

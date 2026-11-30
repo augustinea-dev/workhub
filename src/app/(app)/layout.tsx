@@ -9,8 +9,10 @@ import { proofingOn } from "@/lib/proofing";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireProfile();
   const supabase = await createClient();
+  let unreadQuery = supabase.from("notification_events").select("id", { count: "exact", head: true }).eq("recipient_id", me.id).is("read_at", null);
+  if (!proofingOn(me.role)) unreadQuery = unreadQuery.is("proof_id", null);
   const [{ count: unread }, timer] = await Promise.all([
-    supabase.from("notification_events").select("id", { count: "exact", head: true }).eq("recipient_id", me.id).is("read_at", null),
+    unreadQuery,
     getMyTimer(),
   ]);
 
