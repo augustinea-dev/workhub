@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { csvResponse } from "@/lib/csv";
-import { getPeople, getTeams, nameOf } from "@/lib/data";
+import { getPeople, getTeams, getWorkTypes, nameOf } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { filterAndSortProjects, parseProjectFilters } from "@/lib/list-filters";
 import { nextMilestone } from "@/lib/milestones";
@@ -14,6 +14,7 @@ type Row = {
   billing_year: string | null;
   title: string | null;
   project_type: string | null;
+  work_type_id: string | null;
   cost_code: string | null;
   description: string | null;
   status: ProjectStatus;
@@ -33,9 +34,9 @@ export async function GET(request: NextRequest) {
   const query = supabase
     .from("projects")
     .select(
-      "name, reference_number, billing_year, title, project_type, cost_code, description, status, start_date, due_date, owner_id, company_id, company:companies(name), tasks(id, title, status, due_date, is_milestone, milestone_id), time_entries(hours, hour_type)",
+      "name, reference_number, billing_year, title, project_type, work_type_id, cost_code, description, status, start_date, due_date, owner_id, company_id, company:companies(name), tasks(id, title, status, due_date, is_milestone, milestone_id), time_entries(hours, hour_type)",
     );
-  const [{ data }, people] = await Promise.all([query, getPeople()]);
+  const [{ data }, people, workTypes] = await Promise.all([query, getPeople(), getWorkTypes()]);
   const today = todayISO();
 
   const teams = await getTeams();
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
       p.reference_number ?? "",
       p.name,
       p.title ?? "",
+      workTypes.find((t) => t.id === p.work_type_id)?.name ?? "",
       p.project_type ?? "",
       p.billing_year ?? "",
       p.cost_code ?? "",
@@ -69,7 +71,7 @@ export async function GET(request: NextRequest) {
   return csvResponse(
     `workhub-projects-${f.status}-${today}.csv`,
     [
-      "Reference #", "Project", "Title", "Type", "Billing year (override)", "Cost code", "Client", "Owner", "Status", "Start", "Due",
+      "Reference #", "Project", "Title", "Project type", "Name suffix", "Billing year (override)", "Cost code", "Client", "Owner", "Status", "Start", "Due",
       "Next milestone", "Next milestone date", "Open tasks", "Total tasks", "Hours logged", "Billable hours", "Description",
     ],
     rows,

@@ -360,12 +360,26 @@ export async function updateNextReference(fd: FormData) {
   done("/admin", `New projects will start at ${next}.`);
 }
 
+export async function saveWorkType(fd: FormData) {
+  await requireAdmin();
+  const name = str(fd, "name");
+  if (!name) fail("/admin", "Give the project type a name.");
+  const row = { name, active: str(fd, "active") === "on" };
+  const supabase = await createClient();
+  const id = str(fd, "id");
+  const { error } = id
+    ? await supabase.from("work_types").update(row).eq("id", id)
+    : await supabase.from("work_types").insert(row);
+  if (error) fail("/admin", error.code === "23505" ? `${name} already exists.` : error.message);
+  done("/admin", `Saved project type ${name}.`);
+}
+
 export async function saveProjectType(fd: FormData) {
   await requireAdmin();
   const existing = str(fd, "existing");
   const code = existing || str(fd, "code");
   const label = str(fd, "label") || code;
-  if (!/^[A-Za-z0-9]+$/.test(code)) fail("/admin", "A project type code is letters and numbers only, like TA or Monthly.");
+  if (!/^[A-Za-z0-9]+$/.test(code)) fail("/admin", "A name suffix is letters and numbers only, like TA or Monthly.");
   const row = {
     code,
     label,
@@ -377,7 +391,7 @@ export async function saveProjectType(fd: FormData) {
     ? await supabase.from("project_types").update(row).eq("code", existing)
     : await supabase.from("project_types").insert(row);
   if (error) fail("/admin", error.code === "23505" ? `${code} already exists.` : error.message);
-  done("/admin", `Saved project type ${code}.`);
+  done("/admin", `Saved name suffix ${code}.`);
 }
 
 // ---------- projects ----------
@@ -400,6 +414,8 @@ export async function createProject(fd: FormData) {
   const inactive = await inactiveClient(supabase, opt(fd, "company_id"));
   if (inactive) fail("/projects", inactive);
   if (str(fd, "template_id")) return createProjectFromTemplate(fd, me.id);
+  const workType = opt(fd, "work_type_id");
+  if (!workType) fail("/projects", "Pick a project type.");
   const dropbox_url = dropboxUrl(fd, "/projects");
   const { data, error } = await supabase
     .from("projects")
@@ -407,6 +423,7 @@ export async function createProject(fd: FormData) {
       ...naming,
       dropbox_url,
       name: naming.title,
+      work_type_id: workType,
       company_id: opt(fd, "company_id"),
       owner_id: opt(fd, "owner_id") ?? me.id,
       start_date: optDate(fd, "start_date"),
@@ -435,6 +452,7 @@ async function createProjectFromTemplate(fd: FormData, ownerFallback: string) {
     p_owner: opt(fd, "owner_id") ?? ownerFallback,
     p_start: start,
     p_due: optDate(fd, "due_date"),
+    p_work_type: opt(fd, "work_type_id"),
   });
   if (error || !data) fail("/projects", error?.message ?? "Couldn't create the project.");
   const { error: namingError } = await supabase
@@ -498,6 +516,7 @@ export async function updateProject(fd: FormData) {
       ...(locked ? { name } : {}),
       company_id: opt(fd, "company_id"),
       owner_id: opt(fd, "owner_id"),
+      ...(opt(fd, "work_type_id") ? { work_type_id: opt(fd, "work_type_id") } : {}),
       status: oneOf(str(fd, "status"), PROJECT_STATUSES, "active"),
       start_date: optDate(fd, "start_date"),
       due_date: optDate(fd, "due_date"),
@@ -808,7 +827,7 @@ export async function createTemplate(fd: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("project_templates")
-    .insert({ name, description: opt(fd, "description") })
+    .insert({ name, description: opt(fd, "description"), work_type_id: opt(fd, "work_type_id") })
     .select("id")
     .single();
   if (error || !data) fail("/templates", error?.message ?? "Couldn't create the template.");
@@ -824,7 +843,7 @@ export async function updateTemplate(fd: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("project_templates")
-    .update({ name, description: opt(fd, "description") })
+    .update({ name, description: opt(fd, "description"), work_type_id: opt(fd, "work_type_id") })
     .eq("id", id)
     .eq("version", int(fd, "version"))
     .select("id");

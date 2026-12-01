@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FilterForm } from "@/components/client";
 import { Empty, PageHeader } from "@/components/ui";
-import { getJobRoles, getPeople, getTeams, sp } from "@/lib/data";
+import { getJobRoles, getPeople, getTeams, getWorkTypes, sp } from "@/lib/data";
 import { daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { requireManager } from "@/lib/session";
 import {
@@ -12,6 +12,7 @@ import {
   loadProjectTotals,
   loadReportData,
   MAX_RANGE_DAYS,
+  onlyWorkType,
   pick,
   RANGES,
   ratio,
@@ -147,12 +148,13 @@ export default async function ReportsPage({
   const tooLong = daysBetween(range.from, range.to) > MAX_RANGE_DAYS;
   const teamId = sp(params.team) ?? "";
 
-  const [people, teams, roles] = await Promise.all([getPeople(), getTeams(), getJobRoles()]);
+  const [people, teams, roles, workTypes] = await Promise.all([getPeople(), getTeams(), getJobRoles(), getWorkTypes()]);
+  const workType = workTypes.find((t) => t.id === sp(params.ptype));
   const activeTeams = teams.filter((t) => t.active);
   const team = activeTeams.find((t) => t.id === teamId);
   const activePeople = people.filter((p) => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name));
   const personId = view === "task" ? (activePeople.find((p) => p.id === sp(params.person))?.id ?? null) : null;
-  const data = tooLong ? null : await loadReportData(range.from, range.to);
+  const data = tooLong ? null : onlyWorkType(await loadReportData(range.from, range.to), workType?.id ?? null);
   const report = data ? buildReport({ people, roles, data, from: range.from, to: range.to, by, teamIds: team ? team.member_ids : null }) : null;
   const taskRows =
     data && view === "task"
@@ -167,6 +169,7 @@ export default async function ReportsPage({
     range: range.preset,
     ...(range.preset === "custom" ? { from: range.from, to: range.to } : {}),
     ...(team ? { team: team.id } : {}),
+    ...(workType ? { ptype: workType.id } : {}),
     ...(personId ? { person: personId } : {}),
   };
   const href = (o: Record<string, string>) => `/reports?${new URLSearchParams({ ...base, view, ...(by !== "total" ? { by } : {}), ...o })}`;
@@ -205,7 +208,7 @@ export default async function ReportsPage({
           ))}
         </nav>
 
-        <FilterForm key={`${range.preset}-${range.from}-${range.to}-${teamId}-${view}-${by}-${personId ?? ""}`} className="flex flex-wrap items-end gap-2 border-b border-stone-200 bg-stone-50 px-4 py-3">
+        <FilterForm key={`${range.preset}-${range.from}-${range.to}-${teamId}-${workType?.id ?? ""}-${view}-${by}-${personId ?? ""}`} className="flex flex-wrap items-end gap-2 border-b border-stone-200 bg-stone-50 px-4 py-3">
           <input type="hidden" name="view" value={view} />
           <div>
             <label className="label" htmlFor="r_range">Dates</label>
@@ -249,6 +252,15 @@ export default async function ReportsPage({
               </select>
             </div>
           )}
+          <div>
+            <label className="label" htmlFor="r_ptype">Project type</label>
+            <select id="r_ptype" name="ptype" defaultValue={workType?.id ?? ""} className="input max-w-64">
+              <option value="">All project types</option>
+              {workTypes.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}{t.active ? "" : " (retired)"}</option>
+              ))}
+            </select>
+          </div>
           {view === "task" && (
             <div>
               <label className="label" htmlFor="r_person">Person</label>
@@ -260,7 +272,7 @@ export default async function ReportsPage({
               </select>
             </div>
           )}
-          {(range.preset !== "last_month" || team || by !== "total" || personId) && (
+          {(range.preset !== "last_month" || team || workType || by !== "total" || personId) && (
             <Link href={`/reports?view=${view}`} className="btn">Reset</Link>
           )}
         </FilterForm>

@@ -15,8 +15,9 @@ import { dropboxStatus } from "@/lib/dropbox";
 import { compareTasks, hasTaskFilters, parseTaskFilters, taskFiltersQS, taskMatches, type TaskSort } from "@/lib/list-filters";
 import { groupByMilestone } from "@/lib/milestones";
 import { canChangeStatus } from "@/lib/permissions";
-import { getCompanies, getJobRoles, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
+import { getCompanies, getJobRoles, getPeople, getProjectTypes, getTeams, getWorkTypes, nameOf, personOption, sp } from "@/lib/data";
 import { canEditTasks, canManageWork } from "@/lib/roles";
+import { WorkTypeSelect } from "@/components/work-type-select";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROJECT_STATUSES, TASK_STATUSES, type Project, type Task } from "@/lib/types";
@@ -43,11 +44,12 @@ export default async function ProjectPage({
     getPeople(),
     getCompanies(),
   ]);
-  const [projectTypes, jobRoles, teams, dropbox] = await Promise.all([
+  const [projectTypes, jobRoles, teams, dropbox, workTypes] = await Promise.all([
     getProjectTypes(),
     getJobRoles(),
     getTeams(),
     isAdmin ? dropboxStatus() : null,
+    getWorkTypes(),
   ]);
   const activeTeams = teams.filter((x) => x.active);
   const teamMembers = Object.fromEntries(teams.map((x) => [x.id, x.member_ids]));
@@ -520,6 +522,10 @@ export default async function ProjectPage({
                     billing_year: p.billing_year,
                   }}
                 />
+                <div>
+                  <label className="label" htmlFor="edit_work_type_id">Project type</label>
+                  <WorkTypeSelect id="edit_work_type_id" types={workTypes} defaultValue={p.work_type_id} required={!closedProject} />
+                </div>
                 <details className="rounded-md border border-stone-200 px-3 py-2" open={p.name_locked}>
                   <summary className="cursor-pointer text-xs font-medium text-stone-600">Reference number and custom name</summary>
                   <div className="mt-3 space-y-3">
@@ -606,10 +612,14 @@ export default async function ProjectPage({
               <div><dt className="label">Status</dt><dd><ProjectBadge status={p.status} /></dd></div>
               <div><dt className="label">Owner</dt><dd>{nameOf(people, p.owner_id)}</dd></div>
               <div><dt className="label">Client</dt><dd>{company?.name ?? "No client"}</dd></div>
+              <div>
+                <dt className="label">Project type</dt>
+                <dd>{workTypes.find((t) => t.id === p.work_type_id)?.name ?? <span className="text-stone-500">Not set</span>}</dd>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><dt className="label">Reference #</dt><dd>{p.reference_number ?? "Not set"}</dd></div>
                 <div>
-                  <dt className="label">Type</dt>
+                  <dt className="label">Name suffix</dt>
                   <dd>{p.project_type ? projectTypes.find((t) => t.code === p.project_type)?.label ?? p.project_type : "Not set"}</dd>
                 </div>
               </div>

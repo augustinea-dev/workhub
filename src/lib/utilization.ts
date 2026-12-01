@@ -126,7 +126,7 @@ type PlanTask = {
   task_assignees: { profile_id: string }[];
   task_role_slots: { role_id: string }[];
 };
-type ProjectInfo = { id: string; name: string; title: string | null; status: string; company: { name: string } | null };
+type ProjectInfo = { id: string; name: string; title: string | null; status: string; work_type_id: string | null; company: { name: string } | null };
 
 export async function loadReportData(from: string, to: string) {
   const supabase = await createClient();
@@ -148,7 +148,7 @@ export async function loadReportData(from: string, to: string) {
         .order("id")
         .range(a, b),
     ),
-    supabase.from("projects").select("id, name, title, status, company:companies(name)"),
+    supabase.from("projects").select("id, name, title, status, work_type_id, company:companies(name)"),
     supabase.from("holidays").select("day"),
   ]);
   return {
@@ -156,6 +156,17 @@ export async function loadReportData(from: string, to: string) {
     tasks,
     projects: (projects ?? []) as unknown as ProjectInfo[],
     holidays: new Set(((hol ?? []) as { day: string }[]).map((h) => h.day)),
+  };
+}
+
+export function onlyWorkType(data: Awaited<ReturnType<typeof loadReportData>>, workTypeId: string | null) {
+  if (!workTypeId) return data;
+  const keep = new Set(data.projects.filter((p) => p.work_type_id === workTypeId).map((p) => p.id));
+  return {
+    ...data,
+    entries: data.entries.filter((e) => e.hour_type === "pto" || (!!e.project_id && keep.has(e.project_id))),
+    tasks: data.tasks.filter((t) => keep.has(t.project_id)),
+    projects: data.projects.filter((p) => keep.has(p.id)),
   };
 }
 
