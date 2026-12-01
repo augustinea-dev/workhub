@@ -109,7 +109,7 @@ export default async function ProofPage({
   const canManageReviewers = !closed && (canManage || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const canComment = canManageReviewers || canManage || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
-    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string }[]
+    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string; at_seconds: number | null }[]
   ).map((c) => ({
     id: c.id,
     parent_id: c.parent_id,
@@ -127,6 +127,7 @@ export default async function ProofPage({
     pin: c.pin,
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
+    at: c.at_seconds == null ? null : Number(c.at_seconds),
   }));
   const here = `/proofs/${id}`;
 

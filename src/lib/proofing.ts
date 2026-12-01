@@ -7,7 +7,18 @@ export const PROOF_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
+  "video/mp4": "mp4",
 };
+
+export const isVideo = (mime: string) => mime.startsWith("video/");
+
+export function timeLabel(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
 
 export type ProofStatus = "in_review" | "changes_requested" | "ready_for_signoff" | "approved";
 

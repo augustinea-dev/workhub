@@ -50,7 +50,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
     db.storage.from(PROOF_BUCKET).createSignedUrl(version.storage_path, 60 * 60),
     db
       .from("proof_comments")
-      .select("id, parent_id, author_id, guest_id, body, page, x, y, w, h, style, pin, resolved_at, created_at, author:profiles!proof_comments_author_id_fkey(full_name), guest:proof_guests(name, company)")
+      .select("id, parent_id, author_id, guest_id, body, page, x, y, w, h, style, pin, resolved_at, created_at, at_seconds, author:profiles!proof_comments_author_id_fkey(full_name), guest:proof_guests(name, company)")
       .eq("version_id", version.id)
       .eq("internal", false)
       .order("created_at"),
@@ -66,7 +66,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
   type Row = {
     id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; body: string; page: number | null;
     x: number | null; y: number | null; w: number | null; h: number | null; style: string; pin: number | null; resolved_at: string | null;
-    created_at: string; author: { full_name: string } | null; guest: { name: string; company: string | null } | null;
+    created_at: string; at_seconds: number | null; author: { full_name: string } | null; guest: { name: string; company: string | null } | null;
   };
   const comments: ReviewComment[] = ((commentData ?? []) as unknown as Row[]).map((c) => ({
     id: c.id,
@@ -85,6 +85,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
     pin: c.pin,
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
+    at: c.at_seconds == null ? null : Number(c.at_seconds),
   }));
   const project = (proof.task as unknown as { project: { title: string | null; name: string; company: { name: string } | null } }).project;
   const status = proofStatus(proof.status as ProofStatus);

@@ -17,9 +17,9 @@ export function ProofUpload({ taskId, proofId }: { taskId: string; proofId?: str
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!file) return setError("Pick a PDF or image.");
+    if (!file) return setError("Pick a PDF, image or MP4 video.");
     const ext = PROOF_TYPES[file.type];
-    if (!ext) return setError("Proofs can be PDF, PNG, JPG or WebP files.");
+    if (!ext) return setError("Proofs can be PDF, PNG, JPG, WebP or MP4 files.");
     if (file.size > PROOF_MAX_BYTES) return setError("Proof files can be up to 50 MB.");
     setBusy(true);
     const path = `${taskId}/${crypto.randomUUID()}.${ext}`;
@@ -59,7 +59,7 @@ export function ProofUpload({ taskId, proofId }: { taskId: string; proofId?: str
           ref={input}
           id={`proof-file-${proofId ?? taskId}`}
           type="file"
-          accept="application/pdf,image/png,image/jpeg,image/webp"
+          accept="application/pdf,image/png,image/jpeg,image/webp,video/mp4"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           className="block w-full text-sm text-stone-700 file:mr-3 file:rounded-md file:border file:border-stone-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-stone-50"
         />
@@ -70,7 +70,7 @@ export function ProofUpload({ taskId, proofId }: { taskId: string; proofId?: str
       {error && (
         <p role="alert" className="w-full text-sm text-red-700">{error}</p>
       )}
-      <p className="w-full text-xs text-stone-500">PDF, PNG, JPG or WebP, up to 50 MB.</p>
+      <p className="w-full text-xs text-stone-500">PDF, PNG, JPG, WebP or MP4 video, up to 50 MB.</p>
     </form>
   );
 }

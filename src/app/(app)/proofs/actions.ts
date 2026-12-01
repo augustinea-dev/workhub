@@ -12,7 +12,7 @@ type Uploaded = { path: string; fileName: string; mimeType: string; size: number
 type Result = { error?: string; proofId?: string };
 
 function checkFile(f: Uploaded, folder: string): string | null {
-  if (!PROOF_TYPES[f.mimeType]) return "Proofs can be PDF, PNG, JPG or WebP files.";
+  if (!PROOF_TYPES[f.mimeType]) return "Proofs can be PDF, PNG, JPG, WebP or MP4 files.";
   if (!(f.size > 0 && f.size <= PROOF_MAX_BYTES)) return "Proof files can be up to 50 MB.";
   if (!f.path.startsWith(`${folder}/`) || f.path.includes("..")) return "That upload doesn't belong to this task.";
   if (!f.fileName.trim()) return "The file needs a name.";
@@ -108,6 +108,7 @@ export async function addProofComment(
   box?: { w: number; h: number; style?: "box" | "highlight" },
   mentions: string[] = [],
   internal = false,
+  at?: number | null,
 ): Promise<Done> {
   await gate();
   const text = body.trim();
@@ -127,6 +128,7 @@ export async function addProofComment(
       author_id: me.id,
       mentions: [...new Set(mentions)],
       internal,
+      ...(typeof at === "number" && Number.isFinite(at) && at >= 0 ? { at_seconds: +at.toFixed(3) } : {}),
       ...area,
       ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
     });
