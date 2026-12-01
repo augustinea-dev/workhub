@@ -8,7 +8,7 @@ import { Empty, Flash } from "@/components/ui";
 import { addWorkingDays, formatDay, isValidISODate, todayISO } from "@/lib/dates";
 import { pickerOptions } from "@/lib/assignees";
 import { getHolidays, getJobRoles, getPeople, sp } from "@/lib/data";
-import { requireAdmin } from "@/lib/session";
+import { requireManager } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import type { JobRole, Profile, ProjectTemplate, TemplateTask } from "@/lib/types";
 
@@ -115,7 +115,7 @@ export default async function TemplatePage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  await requireAdmin();
+  await requireManager();
   const supabase = await createClient();
   const [{ data: template }, { data: taskData }, people] = await Promise.all([
     supabase.from("project_templates").select("*").eq("id", id).maybeSingle(),

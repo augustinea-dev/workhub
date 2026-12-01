@@ -7,6 +7,7 @@ import { dropboxStatus } from "@/lib/dropbox";
 import { getHolidays, getJobRoles, getNextReference, getTimeCategories, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
 import { AssigneePicker } from "@/components/assignee-picker";
 import { pickerOptions } from "@/lib/assignees";
+import { ROLES } from "@/lib/roles";
 import { requireAdmin } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -116,8 +117,9 @@ export default async function AdminPage({
                   h/week
                 </label>
                 <select name="role" defaultValue={p.role} aria-label="Access" className="input">
-                  <option value="member">User</option>
-                  <option value="admin">Admin</option>
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
                 </select>
                 <label className="flex items-center gap-1 text-sm">
                   <input type="checkbox" name="active" defaultChecked={p.active} disabled={p.id === me.id} />

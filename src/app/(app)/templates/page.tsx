@@ -4,7 +4,7 @@ import { SubmitButton } from "@/components/client";
 import { Empty, Flash, PageHeader } from "@/components/ui";
 import { formatTimestamp } from "@/lib/dates";
 import { sp } from "@/lib/data";
-import { requireAdmin } from "@/lib/session";
+import { requireManager } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
 type Row = {
@@ -21,7 +21,7 @@ export default async function TemplatesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  await requireAdmin();
+  await requireManager();
   const supabase = await createClient();
   const { data } = await supabase
     .from("project_templates")

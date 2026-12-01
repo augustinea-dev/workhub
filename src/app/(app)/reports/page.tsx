@@ -3,7 +3,7 @@ import { FilterForm } from "@/components/client";
 import { Empty, PageHeader } from "@/components/ui";
 import { getJobRoles, getPeople, getTeams, sp } from "@/lib/data";
 import { daysBetween, formatDate, todayISO } from "@/lib/dates";
-import { requireAdmin } from "@/lib/session";
+import { requireManager } from "@/lib/session";
 import {
   available,
   BREAKDOWNS,
@@ -139,7 +139,7 @@ export default async function ReportsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  await requireAdmin();
+  await requireManager();
   const today = todayISO();
   const range = resolveRange(sp(params.range), sp(params.from), sp(params.to), today);
   const view = pick(sp(params.view), VIEWS, "person");
@@ -175,7 +175,7 @@ export default async function ReportsPage({
 
   return (
     <>
-      <PageHeader title="Reports" subtitle="Admins only." />
+      <PageHeader title="Reports" subtitle="Admins and PMs." />
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-4 py-3">

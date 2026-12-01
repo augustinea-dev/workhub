@@ -13,6 +13,7 @@ import {
 } from "@/lib/list-filters";
 import { nextMilestone } from "@/lib/milestones";
 import { getCompanies, getNextReference, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
+import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROJECT_STATUSES, type ProjectStatus, type TaskStatus } from "@/lib/types";
@@ -55,7 +56,7 @@ export default async function ProjectsPage({
     query,
     getPeople(),
     getCompanies(),
-    me.role === "admin"
+    canManageWork(me.role)
       ? supabase.from("project_templates").select("id, name").order("name")
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     getProjectTypes(),
@@ -90,7 +91,7 @@ export default async function ProjectsPage({
       </PageHeader>
       <Flash error={sp(params.error)} notice={sp(params.notice)} />
 
-      {me.role === "admin" && (
+      {canManageWork(me.role) && (
       <details id="new-project" className="card mb-6 p-4" open={rows.length === 0 || sp(params.new) === "1"}>
         <summary className="cursor-pointer text-sm font-semibold">+ New project</summary>
         <form action={createProject} className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

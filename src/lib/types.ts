@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "member";
+export type UserRole = "admin" | "pm" | "cp" | "member";
 export type ProjectStatus = "planning" | "active" | "on_hold" | "complete" | "cancelled";
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
 export type HourType = "billable" | "non_billable" | "admin" | "meeting" | "pto";

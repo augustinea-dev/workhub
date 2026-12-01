@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { NavLink, TimerBadge } from "@/components/client";
+import { canEditTasks, canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { getMyTimer } from "@/lib/timer";
@@ -39,10 +40,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <span className="ml-2 rounded-full bg-blue-500 px-2 text-xs font-semibold text-white">{unread}</span>
             )}
           </NavLink>
-          {me.role === "admin" && <NavLink href="/templates">Templates</NavLink>}
+          {canManageWork(me.role) && <NavLink href="/templates">Templates</NavLink>}
           {proofingOn(me.role) && <NavLink href="/proofs">Proofs</NavLink>}
-          {me.role === "admin" && <NavLink href="/workload">Workload</NavLink>}
-          {me.role === "admin" && <NavLink href="/reports">Reports</NavLink>}
+          {canEditTasks(me.role) && <NavLink href="/workload">Workload</NavLink>}
+          {canManageWork(me.role) && <NavLink href="/reports">Reports</NavLink>}
           {me.role === "admin" && <NavLink href="/admin">Admin</NavLink>}
         </nav>
         {timer?.task && <TimerBadge taskId={timer.task_id} title={timer.task.title} startedAt={timer.started_at} />}

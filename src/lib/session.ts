@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { canEditTasks, canManageWork } from "@/lib/roles";
 import type { Profile } from "@/lib/types";
 
 /** The signed-in staff member, or a redirect to /login. Cached per request. */
@@ -23,5 +24,17 @@ export const requireProfile = cache(async (): Promise<Profile> => {
 export async function requireAdmin(): Promise<Profile> {
   const profile = await requireProfile();
   if (profile.role !== "admin") redirect("/?error=" + encodeURIComponent("Admins only."));
+  return profile;
+}
+
+export async function requireManager(): Promise<Profile> {
+  const profile = await requireProfile();
+  if (!canManageWork(profile.role)) redirect("/?error=" + encodeURIComponent("Admins and PMs only."));
+  return profile;
+}
+
+export async function requireTaskEditor(): Promise<Profile> {
+  const profile = await requireProfile();
+  if (!canEditTasks(profile.role)) redirect("/?error=" + encodeURIComponent("Admins, PMs and CPs only."));
   return profile;
 }

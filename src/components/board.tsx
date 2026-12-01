@@ -145,8 +145,8 @@ export function Board({ cards }: { cards: BoardCard[] }) {
                         ))}
                       </select>
                     ) : (
-                      <p className="mt-2 flex items-center gap-1 text-xs text-stone-400" title="Only the assignee or an Admin can move this card">
-                        <LockIcon /> Assignee or Admin can move
+                      <p className="mt-2 flex items-center gap-1 text-xs text-stone-400" title="Only the task's assignees, Admins, PMs and CPs can move this card">
+                        <LockIcon /> Assignees, PMs and CPs can move
                       </p>
                     )}
                   </li>
