@@ -284,6 +284,8 @@ Files open in Excel or Google Sheets.
 **Where:** Inbox in the sidebar (the badge shows unread).
 
 - **Everyone:** notices for tasks assigned to you, new updates on tasks you're involved in (an assignee, the project owner, or you've posted), mentions, and timesheet decisions. Opening one marks it read and takes you to the task, week or project. **Mark all read** clears the badge.
+- **Filters:** a row of chips at the top, each with its unread count: **All**, **Needs action** (review requests, Ready for your sign-off, and returned timesheets; its count is red), **Mentions**, **Assigned**, **Task updates**, **Proofs** (when proofing is on), **Timesheets** and **Budget**. **Unread only** hides what you've already opened. The filter stays in the page link, so a filtered view can be bookmarked.
+- **Labels:** each notice is tagged with what it is: Review, Sign-off, Returned, Mention, Assigned, Update, Comment, New version, Approved, Changes, Timesheet or Budget.
 - **Budget alerts** (labelled Budget): sent once when a project's logged hours pass 75%, 90% and 100% of its task estimates (PTO doesn't count). If several levels are passed at once, only the highest is sent. If the estimates go up and the project drops back below a level, that level can be sent again later.
   - **Admins:** get them for every project.
   - **Users:** get them only for projects they own.
