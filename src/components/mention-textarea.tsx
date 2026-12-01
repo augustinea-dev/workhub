@@ -143,9 +143,11 @@ export function MentionTextarea({
               className={`cursor-pointer px-3 py-2 ${i === active ? "bg-stone-100" : ""}`}
             >
               <p className="text-sm font-medium text-stone-900">{p.name}</p>
-              <p className="text-xs text-stone-500">
-                {p.kind === "team" ? `Team · ${p.memberIds.length} ${p.memberIds.length === 1 ? "person" : "people"}` : p.email}
-              </p>
+              {(p.kind === "team" || p.email) && (
+                <p className="text-xs text-stone-500">
+                  {p.kind === "team" ? `Team · ${p.memberIds.length} ${p.memberIds.length === 1 ? "person" : "people"}` : p.email}
+                </p>
+              )}
             </li>
           ))}
         </ul>

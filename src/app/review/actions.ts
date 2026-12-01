@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { guestFromToken } from "@/lib/proof-guests";
+import { guestFromToken, guestMentionPeople } from "@/lib/proof-guests";
 import { createServiceClient } from "@/lib/supabase/service";
 
 type Done = { error?: string };
@@ -21,6 +21,12 @@ async function access(token: string) {
   return latest ? { ...a, db, latestId: latest.id as string } : null;
 }
 
+async function allowedMentions(proofId: string, mentions: string[]): Promise<string[]> {
+  if (!Array.isArray(mentions) || !mentions.length) return [];
+  const ok = new Set((await guestMentionPeople(proofId)).map((p) => p.id));
+  return [...new Set(mentions.filter((m) => typeof m === "string" && ok.has(m)))];
+}
+
 export async function guestAddComment(
   token: string,
   page: number,
@@ -28,6 +34,7 @@ export async function guestAddComment(
   y: number,
   body: string,
   box?: { w: number; h: number; style?: "box" | "highlight" },
+  mentions: string[] = [],
 ): Promise<Done> {
   const a = await access(token);
   if (!a) return { error: GONE };
@@ -43,6 +50,7 @@ export async function guestAddComment(
     x: +x.toFixed(5),
     y: +y.toFixed(5),
     body: text,
+    mentions: await allowedMentions(a.proofId, mentions),
     ...area,
     ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
   });
@@ -52,7 +60,7 @@ export async function guestAddComment(
   return {};
 }
 
-export async function guestReply(token: string, parentId: string, body: string): Promise<Done> {
+export async function guestReply(token: string, parentId: string, body: string, mentions: string[] = []): Promise<Done> {
   const a = await access(token);
   if (!a) return { error: GONE };
   if (a.closed) return { error: "This proof is closed for comments." };
@@ -67,7 +75,7 @@ export async function guestReply(token: string, parentId: string, body: string):
     .is("parent_id", null)
     .maybeSingle();
   if (!parent) return { error: "That comment isn't available." };
-  const { error } = await a.db.from("proof_comments").insert({ version_id: a.latestId, guest_id: a.guest.id, parent_id: parentId, body: text });
+  const { error } = await a.db.from("proof_comments").insert({ version_id: a.latestId, guest_id: a.guest.id, parent_id: parentId, body: text, mentions: await allowedMentions(a.proofId, mentions) });
   if (error) return { error: "Couldn't save the reply. Try again." };
   await a.db.from("proof_guest_log").insert({ guest_id: a.guest.id, proof_id: a.proofId, action: "commented", version_id: a.latestId });
   revalidatePath(`/review/${token}`);

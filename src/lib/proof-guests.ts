@@ -40,3 +40,22 @@ export function guestLink(token: string): string {
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
   return `${base}/review/${token}`;
 }
+
+export async function guestMentionPeople(proofId: string): Promise<{ id: string; name: string; email: string }[]> {
+  const db = createServiceClient();
+  if (!db) return [];
+  const { data: proof } = await db.from("proofs").select("task_id, task:tasks(project:projects(owner_id))").eq("id", proofId).maybeSingle();
+  if (!proof) return [];
+  const [{ data: reviewers }, { data: assignees }] = await Promise.all([
+    db.from("proof_reviewers").select("profile_id").eq("proof_id", proofId),
+    db.from("task_assignees").select("profile_id").eq("task_id", proof.task_id),
+  ]);
+  const owner = (proof.task as unknown as { project: { owner_id: string | null } } | null)?.project.owner_id;
+  const ids = [...new Set([...(reviewers ?? []), ...(assignees ?? [])].map((r) => r.profile_id as string).concat(owner ? [owner] : []))];
+  if (!ids.length) return [];
+  const { data: people } = await db.from("profiles").select("id, full_name").in("id", ids).eq("active", true).neq("full_name", "");
+  return (people ?? [])
+    .filter((p) => p.full_name)
+    .map((p) => ({ id: p.id as string, name: p.full_name as string, email: "" }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { GuestDecision } from "@/components/guest-decision";
 import { ProofReview, type ReviewComment } from "@/components/proof-review";
 import { formatTimestamp } from "@/lib/dates";
-import { guestFromToken } from "@/lib/proof-guests";
+import { guestFromToken, guestMentionPeople } from "@/lib/proof-guests";
 import { PROOF_BUCKET, proofStatus, type ProofStatus } from "@/lib/proofing";
 import { createServiceClient } from "@/lib/supabase/service";
 import { guestAddComment, guestDecide, guestReply } from "../actions";
@@ -46,7 +46,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
       </Shell>
     );
   }
-  const [{ data: signed }, { data: commentData }, { data: mine }] = await Promise.all([
+  const [{ data: signed }, { data: commentData }, { data: mine }, people] = await Promise.all([
     db.storage.from(PROOF_BUCKET).createSignedUrl(version.storage_path, 60 * 60),
     db
       .from("proof_comments")
@@ -55,6 +55,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
       .eq("internal", false)
       .order("created_at"),
     db.from("proof_decisions").select("decision").eq("version_id", version.id).eq("guest_id", guest.id).maybeSingle(),
+    closed ? Promise.resolve([]) : guestMentionPeople(proofId),
   ]);
   const seen = guest.last_seen_at ? new Date(guest.last_seen_at).getTime() : 0;
   await db.from("proof_guests").update({ last_seen_at: new Date().toISOString() }).eq("id", guest.id);
@@ -110,7 +111,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
             canDeleteAny={false}
             latest
             canComment={!closed}
-            people={[]}
+            people={people}
             teams={[]}
             actions={{ add: guestAddComment.bind(null, token), reply: guestReply.bind(null, token) }}
           />
