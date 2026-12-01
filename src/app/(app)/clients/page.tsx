@@ -4,6 +4,7 @@ import { ConfirmDelete, SubmitButton } from "@/components/client";
 import { Empty, Flash, PageHeader } from "@/components/ui";
 import { sp } from "@/lib/data";
 import { MONTHS } from "@/lib/naming";
+import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -35,7 +36,8 @@ export default async function ClientsPage({
   const params = await searchParams;
   const me = await requireProfile();
   const isAdmin = me.role === "admin";
-  const editId = isAdmin ? sp(params.edit) : undefined;
+  const canManage = canManageWork(me.role);
+  const editId = canManage ? sp(params.edit) : undefined;
   const supabase = await createClient();
   const { data } = await supabase.from("companies").select("id, name, project_label, fiscal_year_start_month, active, projects(id, status)").order("name");
   const all = (data ?? []) as unknown as Row[];
@@ -47,7 +49,7 @@ export default async function ClientsPage({
       <PageHeader title="Clients" subtitle={`${rows.length - inactiveCount} active client${rows.length - inactiveCount === 1 ? "" : "s"}${inactiveCount ? ` · ${inactiveCount} inactive` : ""}`} />
       <Flash error={sp(params.error)} notice={sp(params.notice)} />
 
-      {isAdmin && (
+      {canManage && (
       <form action={createCompany} className="card mb-6 flex flex-wrap items-end gap-2 p-4">
         <div className="min-w-56 flex-1">
           <label className="label" htmlFor="new_client_name">Client (legal billing name)</label>
@@ -75,7 +77,7 @@ export default async function ClientsPage({
                 <th className="table-head">Client</th>
                 <th className="table-head">Active projects</th>
                 <th className="table-head">All projects</th>
-                {isAdmin && <th className="table-head"><span className="sr-only">Actions</span></th>}
+                {canManage && <th className="table-head"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -116,7 +118,7 @@ export default async function ClientsPage({
                       {c.projects.filter((p) => !["complete", "cancelled"].includes(p.status)).length}
                     </td>
                     <td className="table-cell text-stone-600">{c.projects.length}</td>
-                    {isAdmin && (
+                    {canManage && (
                       <td className="table-cell">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                           {c.active && (
@@ -128,7 +130,7 @@ export default async function ClientsPage({
                             <input type="hidden" name="active" value={c.active ? "false" : "true"} />
                             <SubmitButton pendingText="Saving…" className="btn px-2.5 py-1 text-xs">{c.active ? "Deactivate" : "Reactivate"}</SubmitButton>
                           </form>
-                          {c.projects.length === 0 ? (
+                          {!isAdmin ? null : c.projects.length === 0 ? (
                             <form action={deleteCompany}>
                               <input type="hidden" name="id" value={c.id} />
                               <ConfirmDelete question={`Delete ${c.name}?`} />

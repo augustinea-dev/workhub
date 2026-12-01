@@ -11,6 +11,7 @@ import { Flash } from "@/components/ui";
 import { getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
 import { PROOF_BUCKET, proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
+import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -71,12 +72,12 @@ export default async function ProofPage({
   ]);
   const guestRaw = (guestData ?? []) as { id: string; name: string; email: string; company: string | null; approver: boolean; expires_at: string; revoked_at: string | null; last_seen_at: string | null }[];
   const guestName = new Map(guestRaw.map((g) => [g.id, `${g.name}${g.company ? ` (${g.company})` : ""}`]));
-  const isAdmin = me.role === "admin";
+  const canManage = canManageWork(me.role);
   const project = proof.task.project;
   const closed = project.status === "complete" || project.status === "cancelled";
-  const canUpload = !closed && (isAdmin || proof.task.task_assignees.some((a) => a.profile_id === me.id));
+  const canUpload = !closed && (canManage || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const status = proofStatus(proof.status);
-  const canOverride = !closed && (isAdmin || project.owner_id === me.id);
+  const canOverride = !closed && (canManage || project.owner_id === me.id);
   const decisionRows = (decisionData ?? []) as { profile_id: string | null; guest_id: string | null; decision: "approved" | "changes_requested" }[];
   const decisions = new Map(decisionRows.filter((d) => d.profile_id).map((d) => [d.profile_id as string, d.decision]));
   const guestDecisions = new Map(decisionRows.filter((d) => d.guest_id).map((d) => [d.guest_id as string, d.decision]));
@@ -105,8 +106,8 @@ export default async function ProofPage({
     ...((projectPeople ?? []) as { task_assignees: { profile_id: string }[] }[]).flatMap((t) => t.task_assignees.map((a) => a.profile_id)),
     ...(project.owner_id ? [project.owner_id] : []),
   ]);
-  const canManageReviewers = !closed && (isAdmin || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
-  const canComment = canManageReviewers || isAdmin || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
+  const canManageReviewers = !closed && (canManage || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
+  const canComment = canManageReviewers || canManage || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
     (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string }[]
   ).map((c) => ({
@@ -182,7 +183,7 @@ export default async function ProofPage({
               mime={version.mime_type}
               fileName={version.file_name}
               comments={comments}
-              canDeleteAny={isAdmin}
+              canDeleteAny={canManage}
               latest={version.id === latestId}
               canComment={canComment}
               people={people.filter((p) => p.active && p.id !== me.id).map((p) => ({ id: p.id, name: p.full_name, email: p.email }))}
@@ -253,7 +254,7 @@ export default async function ProofPage({
                 </div>
                 <SubmitButton className="btn">Save</SubmitButton>
               </form>
-              {isAdmin && (
+              {canManage && (
                 <form action={deleteProof} className="mt-4 border-t border-stone-100 pt-3">
                   <input type="hidden" name="id" value={proof.id} />
                   <ConfirmDelete question={`Delete “${proof.title}” with all ${versions.length} version${versions.length === 1 ? "" : "s"} and comments? This can't be undone.`}>

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireAdmin, requireProfile } from "@/lib/session";
+import { ROLES } from "@/lib/roles";
+import { requireAdmin, requireManager, requireProfile, requireTaskEditor } from "@/lib/session";
 import { getPeople, getTeams } from "@/lib/data";
 import { addDays, daysBetween, formatDate, isValidISODate, isWorkingDay } from "@/lib/dates";
 import { authorizeUrl, createProjectFolder, dropboxStatus, removeConnection } from "@/lib/dropbox";
@@ -69,7 +70,7 @@ function clientNaming(fd: FormData) {
 }
 
 export async function createCompany(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const name = str(fd, "name");
   if (!name) fail("/clients", "Enter a client name.");
   const supabase = await createClient();
@@ -79,7 +80,7 @@ export async function createCompany(fd: FormData) {
 }
 
 export async function updateCompany(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const name = str(fd, "name");
   if (!name) fail("/clients", "Client name can't be empty.");
   const supabase = await createClient();
@@ -89,17 +90,17 @@ export async function updateCompany(fd: FormData) {
     .eq("id", str(fd, "id"))
     .select("id");
   if (error) fail("/clients", error.code === "23505" ? `${name} already exists.` : error.message);
-  if (!data?.length) fail("/clients", "Only an admin can change clients.");
+  if (!data?.length) fail("/clients", "Only Admins and PMs can change clients.");
   done("/clients", `Saved ${name}. Its projects' names are updated to match.`);
 }
 
 export async function setCompanyActive(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const active = str(fd, "active") === "true";
   const supabase = await createClient();
   const { data, error } = await supabase.from("companies").update({ active }).eq("id", str(fd, "id")).select("name");
   if (error) fail("/clients", error.message);
-  if (!data?.length) fail("/clients", "Only an admin can change clients.");
+  if (!data?.length) fail("/clients", "Only Admins and PMs can change clients.");
   done("/clients", active ? `${data[0].name} is active again.` : `${data[0].name} is inactive. Its projects are unchanged.`);
 }
 
@@ -223,7 +224,7 @@ export async function takeRoleTask(fd: FormData) {
 }
 
 export async function assignRoleSlot(fd: FormData) {
-  await requireAdmin();
+  await requireTaskEditor();
   const back = safePath(str(fd, "redirect_to"), "/");
   const person = str(fd, "profile_id");
   if (!person) fail(back, "Pick someone to fill the role.");
@@ -392,7 +393,7 @@ function namingFields(fd: FormData) {
 }
 
 export async function createProject(fd: FormData) {
-  const me = await requireAdmin();
+  const me = await requireManager();
   const naming = namingFields(fd);
   if (!naming.title) fail("/projects", "Enter a project title.");
   const supabase = await createClient();
@@ -447,7 +448,7 @@ async function createProjectFromTemplate(fd: FormData, ownerFallback: string) {
 }
 
 export async function saveProjectAsTemplate(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const projectId = str(fd, "project_id");
   const name = str(fd, "name");
   if (!name) fail(`/projects/${projectId}`, "Give the template a name.");
@@ -458,7 +459,7 @@ export async function saveProjectAsTemplate(fd: FormData) {
 }
 
 export async function updateProject(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const id = str(fd, "id");
   const path = `/projects/${id}`;
   const locked = str(fd, "name_locked") === "on";
@@ -571,7 +572,7 @@ export async function deleteProject(fd: FormData) {
 
 // ---------- tasks ----------
 export async function createTask(fd: FormData) {
-  await requireAdmin();
+  await requireTaskEditor();
   const projectId = str(fd, "project_id");
   const back = safePath(str(fd, "redirect_to"), `/projects/${projectId}`);
   const title = str(fd, "title");
@@ -616,7 +617,7 @@ export async function createTask(fd: FormData) {
 }
 
 export async function updateTask(fd: FormData) {
-  await requireAdmin();
+  await requireTaskEditor();
   const id = str(fd, "id");
   const path = `/tasks/${id}`;
   const title = str(fd, "title");
@@ -676,7 +677,7 @@ export async function updateTask(fd: FormData) {
 }
 
 export async function moveTaskInList(fd: FormData) {
-  await requireAdmin();
+  await requireTaskEditor();
   const id = str(fd, "id");
   const back = safePath(str(fd, "redirect_to"), "/projects");
   const up = str(fd, "direction") === "up";
@@ -703,7 +704,7 @@ export async function moveTaskInList(fd: FormData) {
 
 /**
  * Quick status change from a list; same version check as the full edit.
- * Admins can change any task; members only tasks they're assigned to (enforced by RLS).
+ * Admins, PMs and CPs can change any task; Users only tasks they're assigned to (enforced by RLS).
  */
 export async function setTaskStatus(fd: FormData) {
   await requireProfile();
@@ -741,13 +742,13 @@ export async function moveTask(id: string, version: number, status: string): Pro
 }
 
 export async function deleteTask(fd: FormData) {
-  await requireAdmin();
+  await requireTaskEditor();
   const id = str(fd, "id");
   const projectId = str(fd, "project_id");
   const supabase = await createClient();
   const { data, error } = await supabase.from("tasks").delete().eq("id", id).select("id");
   if (error) fail(`/tasks/${id}`, error.message);
-  if (!data?.length) fail(`/tasks/${id}`, "Only an admin can delete tasks.");
+  if (!data?.length) fail(`/tasks/${id}`, "Only Admins, PMs and CPs can delete tasks.");
   done(`/projects/${projectId}`, "Task deleted.");
 }
 
@@ -801,7 +802,7 @@ async function keepMovedTemplateWork(
 }
 
 export async function createTemplate(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const name = str(fd, "name");
   if (!name) fail("/templates", "Give the template a name.");
   const supabase = await createClient();
@@ -815,7 +816,7 @@ export async function createTemplate(fd: FormData) {
 }
 
 export async function updateTemplate(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const id = str(fd, "id");
   const back = `/templates/${id}`;
   const name = str(fd, "name");
@@ -833,7 +834,7 @@ export async function updateTemplate(fd: FormData) {
 }
 
 export async function deleteTemplate(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const supabase = await createClient();
   const { error } = await supabase.from("project_templates").delete().eq("id", str(fd, "id"));
   if (error) fail(`/templates/${str(fd, "id")}`, error.message);
@@ -841,7 +842,7 @@ export async function deleteTemplate(fd: FormData) {
 }
 
 export async function createTemplateTask(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const templateId = str(fd, "template_id");
   const back = `/templates/${templateId}`;
   const fields = templateTaskFields(fd, back);
@@ -861,7 +862,7 @@ export async function createTemplateTask(fd: FormData) {
 }
 
 export async function updateTemplateTask(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const back = `/templates/${str(fd, "template_id")}`;
   const fields = templateTaskFields(fd, back);
   const id = str(fd, "id");
@@ -889,7 +890,7 @@ export async function updateTemplateTask(fd: FormData) {
 }
 
 export async function deleteTemplateTask(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   const back = `/templates/${str(fd, "template_id")}`;
   const supabase = await createClient();
   const { error } = await supabase.from("template_tasks").delete().eq("id", str(fd, "id"));
@@ -1185,7 +1186,7 @@ export async function markAllRead() {
 export async function updateMember(fd: FormData) {
   const me = await requireAdmin();
   const id = str(fd, "id");
-  const role = str(fd, "role") === "admin" ? "admin" : "member";
+  const role = ROLES.find((r) => r.value === str(fd, "role"))?.value ?? "member";
   const active = str(fd, "active") === "on";
   if (id === me.id && (role !== "admin" || !active)) {
     fail("/admin", "You can't remove your own admin access. Ask another admin.");

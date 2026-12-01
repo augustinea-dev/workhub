@@ -1,9 +1,13 @@
-# Workhub: what Admins and Users can do
+# Workhub: what each access level can do
 
 Working notes for the future onboarding guides. Each section covers one part of Workhub: where to find it, what everyone can do, and what only Admins can do. Keep it in plain language and update it whenever a feature lands or a permission changes.
 
-- **Admin**: manages clients, projects, tasks, templates, people and timesheet approvals.
+- **Admin**: everything. Only Admins manage people and access, job roles, teams, holidays, General Time, project name settings and Dropbox, delete projects and clients, delete updates, and approve timesheets (team managers also approve their own team's).
+- **PM/Finance**: adds, edits and deactivates clients; creates and edits projects (including status); manages templates; everything a CP can do; Reports and their exports; and proofs the same as an Admin.
+- **CP**: creates, edits, reassigns and deletes tasks and subtasks on any project, fills open roles, moves and reorders tasks, and sees the Workload page.
 - **User**: everyone else. Works on their tasks, posts updates and logs time.
+
+In the sections below, "Admins, PMs and CPs" means all three of those levels. Admins set each person's level on the Admin page. CPs can work on tasks in any project for now; this may later be limited to their own projects.
 
 Everyone can see all projects and tasks. There is no client access: Workhub is staff only.
 
@@ -59,7 +63,7 @@ Every project name is built from its parts, the same way as in Workfront: **refe
 **Where:** Projects in the sidebar.
 
 - **Everyone:** see Open or All projects, each with its client, owner, status, next milestone (with its date and health), open task count and due date.
-- **Admins only:** **+ New project**. Set the title, client, project type, start date, owner, due date and cost code (name on project and billing year fill in from the client). A preview shows the full project name. Optionally pick **Start from template**: a start date is then required, and leaving Due empty uses the template's length.
+- **Admins and PMs:** **+ New project**. Set the title, client, project type, start date, owner, due date and cost code (name on project and billing year fill in from the client). A preview shows the full project name. Optionally pick **Start from template**: a start date is then required, and leaving Due empty uses the template's length.
 
 ## Project page
 
@@ -72,21 +76,23 @@ Every project name is built from its parts, the same way as in Workfront: **refe
   - **List** view: tasks grouped under their milestones. Each milestone shows "3 of 5 done" and its health. Tasks with no milestone are listed under "Not in a milestone".
   - **Board** view: see [Board](#board).
   - Change the status of tasks assigned to you.
-- **Admins only:**
+- **Admins, PMs and CPs:**
   - Change the status of any task.
   - **Add a task:** title, assignees, start, due, estimate (hours), milestone, and whether the task is itself a milestone.
-  - **Edit project** (in the Project details card): name parts, status, owner, client, dates, cost code, description, Dropbox folder link and **Billable** (untick for internal projects; the project's logged time switches with it). Save as template and Delete are in the edit view too.
+- **Admins and PMs:**
+  - **Edit project** (in the Project details card): name parts, status, owner, client, dates, cost code, description, Dropbox folder link and **Billable** (untick for internal projects; the project's logged time switches with it). Save as template (and, for Admins, Delete) are in the edit view too.
   - **Save as template:** copies the project's top-level tasks (subtasks are skipped), milestones, estimates and assignees into a new template.
+- **Admins only:**
   - Delete the project and its tasks.
   - **Create Dropbox folder** (in Project details) for a project with no folder link yet, once Dropbox is connected.
 
 ## Project statuses
 
-What each project status does (set by Admins under **Edit project**):
+What each project status does (set by Admins and PMs under **Edit project**):
 
-- **Planning:** for setting up a project. Notifications about it are paused (no assignment, mention or budget notices), it's not on anyone's My Work, it doesn't appear on timesheets, and time can't be logged on it. It does show on the Workload page. When an Admin sets it to **Active**, each person on it gets one notice, for example "You're on 6 tasks in Homepage refresh".
+- **Planning:** for setting up a project. Notifications about it are paused (no assignment, mention or budget notices), it's not on anyone's My Work, it doesn't appear on timesheets, and time can't be logged on it. It does show on the Workload page. When an Admin or PM sets it to **Active**, each person on it gets one notice, for example "You're on 6 tasks in Homepage refresh".
 - **Active** and **On hold:** everything works as normal.
-- **Complete** and **Cancelled:** read only. Updates and comments can still be posted. Tasks, people and time can't change, and only the status and custom name can be edited (so it can still be renamed for billing). The project leaves My Work and the Workload page. On timesheets its rows stay, locked, for two weeks after the status changed, then roll off. To change anything else, an Admin sets it back to Active first.
+- **Complete** and **Cancelled:** read only. Updates and comments can still be posted. Tasks, people and time can't change, and only the status and custom name can be edited (so it can still be renamed for billing). The project leaves My Work and the Workload page. On timesheets its rows stay, locked, for two weeks after the status changed, then roll off. To change anything else, an Admin or PM sets it back to Active first.
 
 ## Board
 
@@ -95,15 +101,15 @@ What each project status does (set by Admins under **Edit project**):
 - **Everyone:**
   - Columns: To do, In progress, In review, Done. Done shows the 10 most recently finished, with "Show all".
   - Filter by **Everyone** or **Mine**, and by milestone.
-  - Move cards that are assigned to you: drag them, or use the status menu on the card (works on phones and keyboards). Other cards show "Assignee or Admin can move".
-- **Admins only:** move any card.
+  - Move cards that are assigned to you: drag them, or use the status menu on the card (works on phones and keyboards). Other cards show "Assignees, PMs and CPs can move".
+- **Admins, PMs and CPs:** move any card.
 
 ## Assignees
 
 A task can have **several people**, like in Workfront.
 
 - **Everyone:** sees all of a task's assignees (lists and the board show "You, Jeremy" or "Cathy +2"). My Work shows every task you're one of the assignees on, and "Mine" filters do the same. **Any** assignee can change the task's status and tick its subtasks done.
-- **Admins only:** add or remove assignees with the people picker on any task form (type a name, pick from the list; × removes someone). Each person added gets a "You were assigned" notice. Templates have default assignees the same way, and new projects copy them (inactive people are left off).
+- **Admins, PMs and CPs:** add or remove assignees with the people picker on any task form (type a name, pick from the list; × removes someone). Each person added gets a "You were assigned" notice. Templates (Admins and PMs) have default assignees the same way, and new projects copy them (inactive people are left off).
 
 ## Job roles and open work
 
@@ -116,6 +122,7 @@ People hold one or more **job roles** (Designer, Copywriter, Web Ops, Client Par
 - **Admins only:**
   - Manage the roles list on the Admin page (add, rename, reorder, retire). Roles still used on tasks can't be deleted, only retired.
   - Give each person their roles and main role (Admin page, **Roles** on each person).
+- **Admins, PMs and CPs:**
   - Add open roles to a task (add-task form, or **Edit task**); the same role can be added more than once when several people are needed.
   - **Fill** an open role with a specific person from the task's Details card (people with that role are listed first). They're notified.
   - Templates can have open roles too, and new projects carry them over.
@@ -130,13 +137,13 @@ People hold one or more **job roles** (Designer, Copywriter, Web Ops, Client Par
   - Post updates and log time (see below).
 - **If you're one of the task's assignees:** a **Your status** bar with one-click To do, In progress, In review and Done.
 - **If it isn't:** a note saying who it's assigned to. You can still post updates and log time.
-- **Admins only:**
+- **Admins, PMs and CPs:**
   - **Edit task** (in the Details card): title, status, start and due dates, assignees, milestone, estimate, description, and whether it's a milestone.
   - **+ Add subtask** under the description.
   - Delete the task.
-  - Delete updates.
+- **Admins only:** delete updates.
 
-- **Due dates and days off (Admins):** a task can't be due on an office closure, or on a day one of its people has a full day of time off logged. The message names who is out. It's checked when you add or edit a task, change its due date, add someone, or fill an open role (and when a User takes open work). Projects made from templates aren't blocked, and time off booked after a task is already due that day isn't blocked either: the Workload page shows it in red.
+- **Due dates and days off (Admins, PMs and CPs):** a task can't be due on an office closure, or on a day one of its people has a full day of time off logged. The message names who is out. It's checked when you add or edit a task, change its due date, add someone, or fill an open role (and when a User takes open work). Projects made from templates aren't blocked, and time off booked after a task is already due that day isn't blocked either: the Workload page shows it in red.
 
 ## Subtasks
 
@@ -150,7 +157,7 @@ People hold one or more **job roles** (Designer, Copywriter, Web Ops, Client Par
   - The parent shows "3 of 5 done" with a progress bar. Tick the box next to a subtask assigned to you to mark it done (tick again to undo).
   - The parent's Hours card counts time logged on every level below it, with an "On subtasks" line.
   - The task page shows the full chain of parents at the top. In a project's list view, each level is indented further, and parents show "On subtasks" instead of people. On the board, parents can't be dragged (their status follows their subtasks).
-- **Admins only:**
+- **Admins, PMs and CPs:**
   - **Add a subtask** (title, assignees, start, due, planned hours). Dates start as the parent's.
   - **When a task gets its first subtask**, its people, open roles, logged time and any running timer move onto that subtask, so nothing is lost.
   - **Move a task:** on its edit form, pick a **Parent task** (shown as a path, like "QA › Round 1") or **None (top level)**. Its subtasks come with it. Only places it can legally go are listed (not under itself, not past 4 levels). If the new parent had people or time on it, they move onto the moved task.
@@ -241,6 +248,8 @@ People hold one or more **job roles** (Designer, Copywriter, Web Ops, Client Par
 
 **Where:** a **Proofs** card on each task, when proofing is turned on (setting `PROOFING`: `all`, or `admins` for Admins only).
 
+**PMs** can do everything on proofs that an Admin can (decide and override, sign off, manage reviewers and guests, delete proofs and comments). CPs work with proofs like Users.
+
 - **Add a proof (Admins and the task's people):** a PDF, PNG, JPG or WebP up to 50 MB. **Upload a new version** keeps earlier versions and their comments, and sets the proof back to In review.
 - **Reviewers (Admins, the project owner, the task's people and whoever added the proof manage them):** add people as **Reviewer** (comments) or **Reviewer & Approver** (comments and decides), change their role or remove them. Each approver's decision on the latest version shows, with "Approved by X of Y". **Decision rule:** every approver must approve (default) or one approval is enough. Any **Request changes** wins. A new version starts the round again.
 - **Needs final sign-off** (optional tickbox on the Reviewers card): when the approvers have approved, the proof becomes **Ready for sign-off** and the project owner (or the Admins, if there's no owner) gets a notice. An Admin or the project owner then clicks **Sign off and approve**.
@@ -280,7 +289,7 @@ Files open in Excel or Google Sheets.
   - **Users:** get them only for projects they own.
 - **Notification settings** (Inbox → Settings, or under your name in the sidebar): turn each kind of notice on or off. "Timesheet returned" is always on so a returned week isn't missed.
 
-## Templates (Admins only)
+## Templates (Admins and PMs)
 
 **Where:** Templates in the sidebar.
 
@@ -292,11 +301,11 @@ Files open in Excel or Google Sheets.
 - Use a template from **+ New project** on the Projects page. The whole structure is copied, with dates from the start date. Default assignees who are inactive are left Unassigned. **Save as template** on a project copies its full structure back into a new template.
 - Working days skip weekends and the holidays on the Admin page.
 - Changing or deleting a template doesn't affect projects already created from it.
-- Users don't see templates.
+- CPs and Users don't see templates.
 
-## Reports (Admins only)
+## Reports (Admins and PMs)
 
-**Where:** Reports in the sidebar. Users don't see the link, and the page and its export turn them away.
+**Where:** Reports in the sidebar. CPs and Users don't see the link, and the page and its export turn them away.
 
 - **Utilization**, with four views:
   - **By person:** one row per person.
@@ -314,7 +323,7 @@ Files open in Excel or Google Sheets.
 - **Filters:** this, last or next week; this, last or next month; custom dates; and a team.
 - **Export CSV** follows the view, dates, team, person and breakdown.
 
-## Workload (Admins only)
+## Workload (Admins, PMs and CPs)
 
 - **What it shows:** everyone's planned hours, day by day, starting this week and showing 3 weeks. Scroll right (or select **Show 3 more weeks**) to keep going, up to a year. The arrows move a week at a time; **This week** jumps back. Filter by **Team**.
 - **Each day:** the hours planned from task estimates (the same split as Reports: each task's estimate shared evenly among its people and open roles, over its working days from start to due). Blue is within the person's hours for that day, red is over. Weekends are hatched, holidays say **Holiday**, and a day fully taken by logged time off says **Off**.
@@ -323,21 +332,22 @@ Files open in Excel or Google Sheets.
 - **Time off:** hours logged in a time off row (Vacation, Sick Leave, and so on), including future ones, take the day's available hours down and show the row's name on the day, shaded purple when it covers the whole day. Planned work on that day turns red.
 - **Unassigned work** (top row): hours on open roles and on tasks with nobody on them. Hidden when filtering by team.
 - Finished tasks, and parent tasks whose subtasks have estimates, aren't counted. Tasks with an estimate but no dates are listed under Unscheduled in Reports.
-- **Users:** can't open it.
+- **Users:** can't open it. It's read only for everyone.
 
 ## Clients
 
 **Where:** Clients in the sidebar.
 
 - **Everyone:** see each client with its active and total projects. Select a client (or **View projects**) to see its projects on the Projects page.
-- **Admins only:** add and rename clients, and set each client's brand used in project names and billing year. **+ New project** on a client opens the new project form with that client picked. **Delete** appears only for a client with no projects; move or delete its projects first. Projects are linked to a client when they're created or edited.
-- **Deactivate a client (Admins):** **Deactivate** keeps the client and all its projects, time and history, but hides it from the client list when creating a project, and no project can be moved to it. It's listed at the bottom marked **Inactive**. **Reactivate** brings it back.
+- **Admins and PMs:** add and rename clients, and set each client's brand used in project names and billing year. **+ New project** on a client opens the new project form with that client picked.
+- **Admins only:** **Delete** appears only for a client with no projects; move or delete its projects first. Projects are linked to a client when they're created or edited.
+- **Deactivate a client (Admins and PMs):** **Deactivate** keeps the client and all its projects, time and history, but hides it from the client list when creating a project, and no project can be moved to it. It's listed at the bottom marked **Inactive**. **Reactivate** brings it back.
 
 ## Admin page (Admins only)
 
 **Where:** Admin in the sidebar.
 
-- **People:** edit name, roles (with a main role), hours per week, access (Admin or User) and Active. You can't remove your own admin access.
+- **People:** edit name, roles (with a main role), hours per week, access (Admin, PM/Finance, CP or User) and Active. You can't remove your own admin access.
 - **Job roles:** the list of roles people can hold and tasks can ask for.
 - **General Time:** the timesheet rows that aren't on a project, in two groups (Agency and Non-Client). Each counts as Agency work (worked, never billable), Time off or Holiday. Rename, regroup or untick Active to hide one; logged time is kept.
 - **Holidays:** days the agency is closed. Add one day, or a From and To range such as Thanksgiving, Nov 25 to Nov 27 (weekends are skipped, days already on the list are left as they are). A range shows as one line and is removed in one click. Template dates skip them, and Reports leave them out of available and planned hours. Adding one doesn't move dates on existing projects. Everyone can see holidays; only Admins add or remove them.

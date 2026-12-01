@@ -8,6 +8,7 @@ import { shortAssigneeLabel } from "@/lib/assignees";
 import { addDays, formatDate, todayISO, weekStart } from "@/lib/dates";
 import { getJobRoles, getPeople, sp } from "@/lib/data";
 import { canChangeStatus } from "@/lib/permissions";
+import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import type { TaskStatus } from "@/lib/types";
@@ -57,7 +58,7 @@ export default async function MyWorkPage({
   const today = todayISO();
   const sunday = weekStart(today);
 
-  const isAdmin = me.role === "admin";
+  const isAdmin = canManageWork(me.role);
   let reviewQuery = supabase
     .from("tasks")
     .select(

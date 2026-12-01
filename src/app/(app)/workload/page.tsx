@@ -4,12 +4,12 @@ import { PageHeader } from "@/components/ui";
 import { WorkloadGrid } from "@/components/workload-grid";
 import { getJobRoles, getPeople, getTeams, sp } from "@/lib/data";
 import { addDays, isValidISODate, todayISO, weekStart } from "@/lib/dates";
-import { requireAdmin } from "@/lib/session";
+import { requireTaskEditor } from "@/lib/session";
 import { loadReportData } from "@/lib/utilization";
 import { buildWorkload, WEEKS } from "@/lib/workload";
 
 export default async function WorkloadPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireAdmin();
+  await requireTaskEditor();
   const params = await searchParams;
   const today = todayISO();
   const thisWeek = weekStart(today);
@@ -44,7 +44,7 @@ export default async function WorkloadPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <PageHeader title="Workload" subtitle="Planned hours per person per day, from task estimates. Admins only." />
+      <PageHeader title="Workload" subtitle="Planned hours per person per day, from task estimates. Admins, PMs and CPs." />
 
       <div className="card mb-6">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 bg-stone-50 px-4 py-3">

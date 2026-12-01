@@ -16,6 +16,7 @@ import { compareTasks, hasTaskFilters, parseTaskFilters, taskFiltersQS, taskMatc
 import { groupByMilestone } from "@/lib/milestones";
 import { canChangeStatus } from "@/lib/permissions";
 import { getCompanies, getJobRoles, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
+import { canEditTasks, canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROJECT_STATUSES, TASK_STATUSES, type Project, type Task } from "@/lib/types";
@@ -31,6 +32,8 @@ export default async function ProjectPage({
   const query = await searchParams;
   const me = await requireProfile();
   const isAdmin = me.role === "admin";
+  const canManage = canManageWork(me.role);
+  const canTasks = canEditTasks(me.role);
   const supabase = await createClient();
 
   const [{ data: project }, { data: tasks }, { data: time }, people, companies] = await Promise.all([
@@ -62,7 +65,7 @@ export default async function ProjectPage({
   const company = companies.find((c) => c.id === p.company_id);
   const today = todayISO();
   const here = `/projects/${id}`;
-  const editing = isAdmin && sp(query.edit) === "1";
+  const editing = canManage && sp(query.edit) === "1";
   const activePeople = people.filter((x) => x.active);
   const milestoneGroups = groupByMilestone(list, today);
   const next = milestoneGroups.find((g) => g.milestone.status !== "done");
@@ -145,7 +148,7 @@ export default async function ProjectPage({
   const chip = (active: boolean) =>
     `rounded-full px-3 py-1 text-xs font-medium ${active ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"}`;
 
-  const canReorder = isAdmin && !closedProject && tf.sort === "order" && tf.dir === "asc" && !tFiltered;
+  const canReorder = canTasks && !closedProject && tf.sort === "order" && tf.dir === "asc" && !tFiltered;
   type Pos = { first: boolean; last: boolean };
   const posOf = (i: number, n: number): Pos => ({ first: i === 0, last: i === n - 1 });
   const taskRows = (t: Task, indent: boolean, depth = 0, pos: Pos = { first: true, last: true }): React.ReactNode[] => {
@@ -297,7 +300,7 @@ export default async function ProjectPage({
             </div>
           </div>
           {list.length === 0 ? (
-            <Empty>No tasks yet.{isAdmin && " Add the first one below."}</Empty>
+            <Empty>No tasks yet.{canTasks && " Add the first one below."}</Empty>
           ) : view === "board" ? (
             <div className="p-4">
               <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -430,7 +433,7 @@ export default async function ProjectPage({
             </div>
           )}
 
-          {isAdmin && !closedProject && (
+          {canTasks && !closedProject && (
             <form action={createTask} className="border-t border-stone-200 bg-stone-50 p-4">
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">Add a task</p>
               <div className="grid items-end gap-2 md:grid-cols-6">
@@ -483,7 +486,7 @@ export default async function ProjectPage({
         <section className="card h-fit p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{editing ? "Edit project" : "Project details"}</h2>
-            {isAdmin &&
+            {canManage &&
               (editing ? (
                 <Link href={here} className="text-xs font-medium text-stone-500 hover:text-stone-900">Cancel</Link>
               ) : (
@@ -589,12 +592,14 @@ export default async function ProjectPage({
                 </div>
                 <p className="text-xs text-stone-500">Copies tasks, milestones, estimates and assignees. Days are counted from the project start.</p>
               </form>
-              <form action={deleteProject} className="mt-4 border-t border-stone-100 pt-3">
-                <input type="hidden" name="id" value={id} />
-                <ConfirmDelete question={`Delete this project and its ${list.length} task${list.length === 1 ? "" : "s"}? This can't be undone.`}>
-                  Delete project and its tasks
-                </ConfirmDelete>
-              </form>
+              {isAdmin && (
+                <form action={deleteProject} className="mt-4 border-t border-stone-100 pt-3">
+                  <input type="hidden" name="id" value={id} />
+                  <ConfirmDelete question={`Delete this project and its ${list.length} task${list.length === 1 ? "" : "s"}? This can't be undone.`}>
+                    Delete project and its tasks
+                  </ConfirmDelete>
+                </form>
+              )}
             </>
           ) : (
             <dl className="space-y-3 text-sm">

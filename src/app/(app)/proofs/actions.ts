@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin, requireProfile } from "@/lib/session";
+import { requireManager, requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, proofingOn } from "@/lib/proofing";
 import { GUEST_LINK_DAYS, guestLink, newGuestToken } from "@/lib/proof-guests";
@@ -72,13 +72,13 @@ export async function renameProof(fd: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.from("proofs").update({ title, updated_at: new Date().toISOString() }).eq("id", id).select("id");
   if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
-  if (!data?.length) redirect(`${back}?error=${encodeURIComponent("Only Admins and the task's people can rename a proof.")}`);
+  if (!data?.length) redirect(`${back}?error=${encodeURIComponent("Only Admins, PMs and the task's people can rename a proof.")}`);
   revalidatePath(back);
   redirect(`${back}?notice=${encodeURIComponent("Proof renamed.")}`);
 }
 
 export async function deleteProof(fd: FormData) {
-  await requireAdmin();
+  await requireManager();
   await gate();
   const id = String(fd.get("id") ?? "");
   const supabase = await createClient();
@@ -181,7 +181,7 @@ export async function addProofReviewer(proofId: string, profileId: string, appro
   if (!profileId) return { error: "Pick someone." };
   const supabase = await createClient();
   const { error } = await supabase.from("proof_reviewers").insert({ proof_id: proofId, profile_id: profileId, approver });
-  if (error) return { error: error.code === "23505" ? "They're already on this proof." : error.code === "42501" ? "Only Admins, the project owner and the task's people can add reviewers." : error.message };
+  if (error) return { error: error.code === "23505" ? "They're already on this proof." : error.code === "42501" ? "Only Admins, PMs, the project owner and the task's people can add reviewers." : error.message };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
@@ -191,7 +191,7 @@ export async function setProofReviewerRole(proofId: string, reviewerId: string, 
   const supabase = await createClient();
   const { data, error } = await supabase.from("proof_reviewers").update({ approver }).eq("id", reviewerId).select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins, the project owner and the task's people can change reviewers." };
+  if (!data?.length) return { error: "Only Admins, PMs, the project owner and the task's people can change reviewers." };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
@@ -201,7 +201,7 @@ export async function removeProofReviewer(proofId: string, reviewerId: string): 
   const supabase = await createClient();
   const { data, error } = await supabase.from("proof_reviewers").delete().eq("id", reviewerId).select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins, the project owner and the task's people can remove reviewers." };
+  if (!data?.length) return { error: "Only Admins, PMs, the project owner and the task's people can remove reviewers." };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
@@ -215,7 +215,7 @@ export async function setProofDecisionRule(proofId: string, rule: "all" | "any")
     .eq("id", proofId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins and the task's people can change this." };
+  if (!data?.length) return { error: "Only Admins, PMs and the task's people can change this." };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
@@ -229,7 +229,7 @@ export async function setProofSignoff(proofId: string, needed: boolean): Promise
     .eq("id", proofId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins and the task's people can change this." };
+  if (!data?.length) return { error: "Only Admins, PMs and the task's people can change this." };
   revalidatePath(`/proofs/${proofId}`);
   return {};
 }
@@ -265,7 +265,7 @@ export async function inviteProofGuest(
     .select("id")
     .single();
   if (error || !data) {
-    return { error: error?.code === "23505" ? "That email is already a guest on this proof. Use New link instead." : error?.code === "42501" ? "Only Admins and the project owner can invite guests." : (error?.message ?? "Couldn't add the guest.") };
+    return { error: error?.code === "23505" ? "That email is already a guest on this proof. Use New link instead." : error?.code === "42501" ? "Only Admins, PMs and the project owner can invite guests." : (error?.message ?? "Couldn't add the guest.") };
   }
   await logGuest(data.id, proofId, "invited");
   revalidatePath(`/proofs/${proofId}`);
@@ -282,7 +282,7 @@ export async function newProofGuestLink(proofId: string, guestId: string): Promi
     .eq("id", guestId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins and the project owner can manage guests." };
+  if (!data?.length) return { error: "Only Admins, PMs and the project owner can manage guests." };
   await logGuest(guestId, proofId, "new_link");
   revalidatePath(`/proofs/${proofId}`);
   return { link: guestLink(token) };
@@ -293,7 +293,7 @@ export async function revokeProofGuest(proofId: string, guestId: string): Promis
   const supabase = await createClient();
   const { data, error } = await supabase.from("proof_guests").update({ revoked_at: new Date().toISOString() }).eq("id", guestId).select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only Admins and the project owner can manage guests." };
+  if (!data?.length) return { error: "Only Admins, PMs and the project owner can manage guests." };
   await logGuest(guestId, proofId, "revoked");
   revalidatePath(`/proofs/${proofId}`);
   return {};

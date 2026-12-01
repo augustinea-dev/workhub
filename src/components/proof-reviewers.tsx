@@ -57,7 +57,7 @@ export function ProofReviewers({
         </p>
       )}
       {reviewers.length === 0 ? (
-        <p className="text-sm text-stone-500">No reviewers yet. Without approvers, Admins and the project owner decide.</p>
+        <p className="text-sm text-stone-500">No reviewers yet. Without approvers, Admins, PMs and the project owner decide.</p>
       ) : (
         <ul className="divide-y divide-stone-100">
           {reviewers.map((r) => (

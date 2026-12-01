@@ -16,6 +16,7 @@ import { daysBetween, formatDate, formatDay, formatTimestamp, relativeDay, today
 import { getJobRoles, getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { groupByMilestone } from "@/lib/milestones";
 import { canChangeStatus } from "@/lib/permissions";
+import { canEditTasks, canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { TASK_STATUSES, type Comment, type Profile, type Task, type TaskStatus, type TimeEntry } from "@/lib/types";
@@ -102,6 +103,7 @@ export default async function TaskPage({
   const query = await searchParams;
   const me = await requireProfile();
   const isAdmin = me.role === "admin";
+  const canTasks = canEditTasks(me.role);
   const supabase = await createClient();
 
   const [{ data: task }, { data: comments }, { data: time }, { data: children }, people, jobRoles, teams] = await Promise.all([
@@ -195,7 +197,7 @@ export default async function TaskPage({
   const projectStatus = (raw.project as { status?: string }).status ?? "active";
   const frozen = projectStatus === "complete" || projectStatus === "cancelled";
   const noTime = frozen || projectStatus === "planning";
-  const editing = isAdmin && !frozen && sp(query.edit) === "1";
+  const editing = canTasks && !frozen && sp(query.edit) === "1";
   const today = todayISO();
   const timer = await getMyTimer();
   const showProofs = proofingOn(me.role);
@@ -203,7 +205,7 @@ export default async function TaskPage({
     ? await supabase.from("proofs").select("id, title, status, updated_at, proof_versions(number)").eq("task_id", id).order("created_at")
     : { data: null };
   const proofs = (proofData ?? []) as { id: string; title: string; status: ProofStatus; updated_at: string; proof_versions: { number: number }[] }[];
-  const canAddProof = showProofs && !frozen && (isAdmin || t.assignee_ids.includes(me.id));
+  const canAddProof = showProofs && !frozen && (canManageWork(me.role) || t.assignee_ids.includes(me.id));
   const isAssignee = t.assignee_ids.includes(me.id);
   const isDone = t.status === "done";
   const dueIn = t.due_date ? daysBetween(today, t.due_date) : null;
@@ -344,11 +346,11 @@ export default async function TaskPage({
         </section>
       )}
 
-      {!isAdmin && !canChangeStatus(me, t) && !isParent && (
+      {!canTasks && !canChangeStatus(me, t) && !isParent && (
         <p className="mb-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
           {t.assignee_ids.length
-            ? `This task is assigned to ${assigneeName}. You can post updates and log time; ${t.assignee_ids.length > 1 ? "its assignees" : assigneeName} or an admin can change its status.`
-            : "This task isn't assigned to anyone yet. You can post updates and log time; ask an admin to assign it."}
+            ? `This task is assigned to ${assigneeName}. You can post updates and log time; ${t.assignee_ids.length > 1 ? "its assignees" : assigneeName} or an Admin, PM or CP can change its status.`
+            : "This task isn't assigned to anyone yet. You can post updates and log time; ask an Admin, PM or CP to assign it."}
         </p>
       )}
 
@@ -361,7 +363,7 @@ export default async function TaskPage({
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-800">{linkify(t.description)}</p>
               ) : (
                 <p className="text-sm text-stone-500">
-                  {isAdmin ? "No description yet. Use Edit task to add one." : "No description yet. If you need more detail, ask in Updates below."}
+                  {canTasks ? "No description yet. Use Edit task to add one." : "No description yet. If you need more detail, ask in Updates below."}
                 </p>
               )}
             </section>
@@ -379,7 +381,7 @@ export default async function TaskPage({
                 <HealthBadge health={ownGroup.health} showReason />
               </div>
               {ownGroup.tasks.length === 0 ? (
-                <Empty>No tasks in this milestone yet.{isAdmin && " Pick it as the milestone on a task to add one."}</Empty>
+                <Empty>No tasks in this milestone yet.{canTasks && " Pick it as the milestone on a task to add one."}</Empty>
               ) : (
                 <TaskList items={ownGroup.tasks} people={people} meId={me.id} />
               )}
@@ -462,11 +464,11 @@ export default async function TaskPage({
                   })}
                 </ul>
               )}
-              {isAdmin && !frozen && addSubtask}
+              {canTasks && !frozen && addSubtask}
             </section>
           )}
 
-          {canHaveSubtasks && subtasks.length === 0 && isAdmin && !frozen && <section className="card overflow-hidden">{addSubtask}</section>}
+          {canHaveSubtasks && subtasks.length === 0 && canTasks && !frozen && <section className="card overflow-hidden">{addSubtask}</section>}
 
           {showProofs && (proofs.length > 0 || canAddProof) && (
             <section className="card overflow-hidden">
@@ -688,7 +690,7 @@ export default async function TaskPage({
               <InfoCard
                 title="Details"
                 action={
-                  isAdmin && !frozen && (
+                  canTasks && !frozen && (
                     <Link href={`${here}?edit=1`} className="btn px-2.5 py-1 text-xs">
                       Edit task
                     </Link>
@@ -734,7 +736,7 @@ export default async function TaskPage({
                                 <SubmitButton className="btn px-2.5 py-1 text-xs" pendingText="Taking…">Take it</SubmitButton>
                               </form>
                             )}
-                            {isAdmin && !frozen && (
+                            {canTasks && !frozen && (
                               <form action={assignRoleSlot} className="flex items-center gap-1">
                                 <input type="hidden" name="slot_id" value={slot.id} />
                                 <input type="hidden" name="redirect_to" value={here} />
@@ -824,9 +826,9 @@ export default async function TaskPage({
             <Field label="Last updated" wide>{formatTimestamp(t.updated_at)}</Field>
           </InfoCard>
 
-          {!isAdmin && (
+          {!canTasks && (
             <p className="text-xs text-stone-500">
-              {isAssignee ? "You can update the status. " : ""}Need a change to dates, hours or assignees? Ask an admin or post an update.
+              {isAssignee ? "You can update the status. " : ""}Need a change to dates, hours or assignees? Ask an Admin, PM or CP, or post an update.
             </p>
           )}
         </div>

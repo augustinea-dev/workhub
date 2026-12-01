@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { csvResponse } from "@/lib/csv";
 import { getJobRoles, getPeople, getTeams } from "@/lib/data";
 import { daysBetween, todayISO } from "@/lib/dates";
+import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import {
   available,
@@ -23,7 +24,7 @@ const p = (v: number | null) => (v == null ? "" : Math.round(v));
 
 export async function GET(request: NextRequest) {
   const me = await requireProfile();
-  if (me.role !== "admin") return new Response("Admins only.", { status: 403 });
+  if (!canManageWork(me.role)) return new Response("Admins and PMs only.", { status: 403 });
   const q = request.nextUrl.searchParams;
   const get = (k: string) => q.get(k) ?? undefined;
   const range = resolveRange(get("range"), get("from"), get("to"), todayISO());
