@@ -2,11 +2,14 @@
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isVideo, timeLabel } from "@/lib/proofing";
 
 const ZOOMS = [1, 1.25, 1.5, 2];
 const PDFJS_URL = "/pdfjs/pdf.min.mjs";
 
 type PageSize = { width: number; height: number };
+
+export type VideoMarker = { id: string; t: number; pin: number | null; resolved: boolean };
 
 export function ProofViewer({
   url,
@@ -14,12 +17,20 @@ export function ProofViewer({
   fileName,
   overlay,
   onPageClick,
+  onTime,
+  seek,
+  markers = [],
+  onMarker,
 }: {
   url: string;
   mime: string;
   fileName: string;
   overlay?: (page: number) => ReactNode;
   onPageClick?: (page: number, x: number, y: number, w?: number, h?: number) => void;
+  onTime?: (seconds: number) => void;
+  seek?: { t: number; key: number } | null;
+  markers?: VideoMarker[];
+  onMarker?: (id: string) => void;
 }) {
   const [drag, setDrag] = useState<{ page: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -29,6 +40,7 @@ export function ProofViewer({
   const [sizes, setSizes] = useState<PageSize[]>([]);
   const [error, setError] = useState<string | null>(null);
   const isPdf = mime === "application/pdf";
+  const video = isVideo(mime);
 
   useEffect(() => {
     const el = box.current;
@@ -114,7 +126,7 @@ export function ProofViewer({
   return (
     <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-4 py-2 text-xs text-stone-600">
-        <span>{isPdf ? (sizes.length ? `${sizes.length} page${sizes.length === 1 ? "" : "s"}` : "Loading…") : "Image"}</span>
+        <span>{isPdf ? (sizes.length ? `${sizes.length} page${sizes.length === 1 ? "" : "s"}` : "Loading…") : video ? "Video" : "Image"}</span>
         <div className="flex items-center gap-1" role="group" aria-label="Zoom">
           {ZOOMS.map((z, i) => (
             <button
@@ -149,6 +161,20 @@ export function ProofViewer({
               </div>
             ))}
           </div>
+        ) : video ? (
+          <VideoStage
+            url={url}
+            width={width}
+            fit={zoom === 0}
+            handlers={pointer(1)}
+            commenting={!!onPageClick}
+            overlay={overlay?.(1)}
+            live={liveBox(1)}
+            onTime={onTime}
+            seek={seek}
+            markers={markers}
+            onMarker={onMarker}
+          />
         ) : (
           <div className="flex justify-center">
             <div data-page={1} {...pointer(1)} className={`relative shrink-0 select-none shadow ${onPageClick ? "cursor-crosshair" : ""}`} style={{ width }}>
@@ -187,4 +213,211 @@ function PdfPage({ doc, page, width }: { doc: PDFDocumentProxy; page: number; wi
     };
   }, [doc, page, width]);
   return <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-label={`Page ${page}`} />;
+}
+
+const SPEEDS = [0.5, 1, 1.5, 2];
+const FRAME = 1 / 30;
+
+type Handlers = {
+  onPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerMove?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerUp?: (e: React.PointerEvent<HTMLDivElement>) => void;
+};
+
+function VideoStage({
+  url,
+  width,
+  fit,
+  handlers,
+  commenting,
+  overlay,
+  live,
+  onTime,
+  seek,
+  markers,
+  onMarker,
+}: {
+  url: string;
+  width: number;
+  fit: boolean;
+  handlers: Handlers;
+  commenting: boolean;
+  overlay: ReactNode;
+  live: ReactNode;
+  onTime?: (seconds: number) => void;
+  seek?: { t: number; key: number } | null;
+  markers: VideoMarker[];
+  onMarker?: (id: string) => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [aspect, setAspect] = useState(16 / 9);
+  const [viewH, setViewH] = useState(800);
+
+  useEffect(() => {
+    const onResize = () => setViewH(window.innerHeight);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const [src, setSrc] = useState(url);
+  if (src !== url && src.split("?")[0] !== url.split("?")[0]) setSrc(url);
+  const stageWidth = fit ? Math.max(240, Math.min(width, Math.floor((viewH - 340) * aspect))) : width;
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !seek) return;
+    setStarted(true);
+    v.pause();
+    v.currentTime = Math.min(seek.t, v.duration || seek.t);
+  }, [seek]);
+
+  const report = () => {
+    const v = ref.current;
+    if (!v) return;
+    setTime(v.currentTime);
+    onTime?.(v.currentTime);
+  };
+  const toggle = () => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) void v.play();
+    else v.pause();
+  };
+  const jump = (delta: number) => {
+    const v = ref.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + delta));
+  };
+
+  if (failed) {
+    return <p className="rounded-md bg-white p-6 text-center text-sm text-stone-600">This video couldn&apos;t be played here. Use Download to watch it.</p>;
+  }
+
+  return (
+    <div className="mx-auto flex flex-col gap-2" style={{ width: stageWidth }}>
+      <div
+        data-page={1}
+        tabIndex={0}
+        aria-label={playing ? "Video playing. Press Space to pause." : commenting ? "Video paused. Click to pin a comment, or press Space to play." : "Video. Press Space to play."}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === " " || e.key === "k") {
+            e.preventDefault();
+            toggle();
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            jump((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? FRAME : 5));
+          }
+        }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("[data-proof-pin]")) return;
+          if (playing || !commenting || !started) {
+            e.preventDefault();
+            toggle();
+            return;
+          }
+          handlers.onPointerDown?.(e);
+        }}
+        onPointerMove={handlers.onPointerMove}
+        onPointerUp={handlers.onPointerUp}
+        className={`relative shrink-0 select-none bg-black shadow outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${!playing && commenting ? "cursor-crosshair" : "cursor-pointer"}`}
+      >
+        <video
+          ref={ref}
+          src={src}
+          preload="metadata"
+          playsInline
+          className="block h-auto w-full"
+          onLoadedMetadata={(e) => {
+            setDuration(e.currentTarget.duration);
+            if (e.currentTarget.videoWidth && e.currentTarget.videoHeight) setAspect(e.currentTarget.videoWidth / e.currentTarget.videoHeight);
+          }}
+          onTimeUpdate={report}
+          onSeeked={report}
+          onPlay={() => {
+            setPlaying(true);
+            setStarted(true);
+          }}
+          onPause={() => {
+            setPlaying(false);
+            report();
+          }}
+          onError={() => setFailed(true)}
+        />
+        {!playing && overlay}
+        {live}
+        {!playing && !started && (
+          <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">
+            ▶
+          </span>
+        )}
+      </div>
+
+      <div className="rounded-md bg-white px-3 py-2 shadow-sm">
+        <div className="relative h-4">
+          {duration > 0 &&
+            markers.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onMarker?.(m.id)}
+                title={`Comment ${m.pin ?? ""} at ${timeLabel(m.t)}`}
+                aria-label={`Comment ${m.pin ?? ""} at ${timeLabel(m.t)}`}
+                className={`absolute top-0 grid h-4 min-w-4 -translate-x-1/2 place-items-center rounded-full px-1 text-[9px] font-bold text-white ${m.resolved ? "bg-stone-400" : "bg-sky-600"}`}
+                style={{ left: `${Math.min(100, (m.t / duration) * 100)}%` }}
+              >
+                {m.pin}
+              </button>
+            ))}
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.01}
+          value={Math.min(time, duration || 0)}
+          onChange={(e) => {
+            const v = ref.current;
+            if (v) v.currentTime = Number(e.target.value);
+          }}
+          aria-label="Position in the video"
+          className="w-full accent-sky-600"
+        />
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
+          <button type="button" onClick={toggle} className="btn px-2.5 py-1 text-xs" aria-label={playing ? "Pause" : "Play"}>
+            {playing ? "Pause" : "Play"}
+          </button>
+          <button type="button" onClick={() => jump(-FRAME)} className="rounded px-1.5 py-1 hover:bg-stone-100" aria-label="Back one frame">‹ Frame</button>
+          <button type="button" onClick={() => jump(FRAME)} className="rounded px-1.5 py-1 hover:bg-stone-100" aria-label="Forward one frame">Frame ›</button>
+          <span className="tabular-nums">
+            {timeLabel(time)} / {timeLabel(duration)}
+          </span>
+          <label className="ml-auto flex items-center gap-1">
+            Speed
+            <select
+              value={speed}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setSpeed(n);
+                if (ref.current) ref.current.playbackRate = n;
+              }}
+              className="rounded border border-stone-300 px-1 py-0.5"
+            >
+              {SPEEDS.map((n) => (
+                <option key={n} value={n}>{n}x</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {commenting && <p className="mt-1 text-xs text-stone-500">Pause on a frame, then click it to pin a comment or drag to mark an area.</p>}
+      </div>
+    </div>
+  );
 }

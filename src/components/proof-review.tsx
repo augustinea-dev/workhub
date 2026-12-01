@@ -6,6 +6,7 @@ import { addProofComment, deleteProofComment, replyProofComment, resolveProofCom
 import type { MentionPerson, MentionTeam } from "@/components/mention-composer";
 import { MentionTextarea, type MentionValue } from "@/components/mention-textarea";
 import { ProofViewer } from "@/components/proof-viewer";
+import { isVideo, timeLabel } from "@/lib/proofing";
 
 export type ReviewComment = {
   id: string;
@@ -24,16 +25,26 @@ export type ReviewComment = {
   pin: number | null;
   resolved: boolean;
   when: string;
+  at?: number | null;
 };
 
-type Draft = { page: number; x: number; y: number; w?: number; h?: number };
+type Draft = { page: number; x: number; y: number; w?: number; h?: number; at?: number };
 type Mark = "box" | "highlight";
 
 const EMPTY: MentionValue = { text: "", mentions: [] };
 
 type Done = { error?: string };
 export type ReviewActions = {
-  add: (page: number, x: number, y: number, body: string, box?: { w: number; h: number; style?: Mark }, mentions?: string[], internal?: boolean) => Promise<Done>;
+  add: (
+    page: number,
+    x: number,
+    y: number,
+    body: string,
+    box?: { w: number; h: number; style?: Mark },
+    mentions?: string[],
+    internal?: boolean,
+    at?: number | null,
+  ) => Promise<Done>;
   reply: (parentId: string, body: string, mentions?: string[]) => Promise<Done>;
   resolve?: (id: string, resolved: boolean) => Promise<Done>;
   remove?: (id: string) => Promise<Done>;
@@ -67,7 +78,7 @@ export function ProofReview({
   canInternal?: boolean;
 }) {
   const api: ReviewActions = actions ?? {
-    add: (page, x, y, body, box, mentions, internal) => addProofComment(versionId, page, x, y, body, box, mentions, internal),
+    add: (page, x, y, body, box, mentions, internal, at) => addProofComment(versionId, page, x, y, body, box, mentions, internal, at),
     reply: (parentId, body, mentions) => replyProofComment(versionId, parentId, body, mentions),
     resolve: (id, resolved) => resolveProofComment(id, resolved),
     remove: (id) => deleteProofComment(id),
@@ -81,6 +92,9 @@ export function ProofReview({
   const [selected, setSelected] = useState<string | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const video = isVideo(mime);
+  const [time, setTime] = useState(0);
+  const [seek, setSeek] = useState<{ t: number; key: number } | null>(null);
 
   const pins = comments.filter((c) => !c.parent_id).sort((a, b) => (a.pin ?? 0) - (b.pin ?? 0));
   const replies = (id: string) => comments.filter((c) => c.parent_id === id);
@@ -96,15 +110,19 @@ export function ProofReview({
       router.refresh();
     });
 
+  const nearNow = (p: ReviewComment) => !video || p.id === selected || (p.at != null && Math.abs(p.at - time) < 0.75);
+
   const select = (id: string) => {
     setSelected(id);
+    const at = pins.find((p) => p.id === id)?.at;
+    if (video && at != null) setSeek({ t: at, key: Date.now() });
     document.querySelector(`[data-pin-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const overlay = (page: number) => (
     <>
       {shown
-        .filter((p) => p.page === page)
+        .filter((p) => p.page === page && nearNow(p))
         .map((p) => (
           <div key={p.id} className="contents">
           {p.w != null && p.h != null && (
@@ -161,6 +179,7 @@ export function ProofReview({
                     draft.w && draft.h ? { w: draft.w, h: draft.h, style: mark } : undefined,
                     text.mentions,
                     canInternal && internal,
+                    video ? (draft.at ?? time) : null,
                   ),
                 () => {
                   setDraft(null);
@@ -211,11 +230,18 @@ export function ProofReview({
           mime={mime}
           fileName={fileName}
           overlay={overlay}
+          onTime={video ? setTime : undefined}
+          seek={seek}
+          markers={video ? shown.filter((p) => p.at != null).map((p) => ({ id: p.id, t: p.at!, pin: p.pin, resolved: p.resolved })) : undefined}
+          onMarker={(id) => {
+            select(id);
+            document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }}
           onPageClick={
             canComment
               ? (page, x, y, w, h) => {
                   setSelected(null);
-                  setDraft({ page, x, y, w, h });
+                  setDraft({ page, x, y, w, h, at: video ? time : undefined });
                   setText(EMPTY);
                 }
               : undefined
@@ -231,7 +257,9 @@ export function ProofReview({
             {!canComment
               ? "Only people on this project can comment."
               : latest
-                ? "Click to pin a comment, or drag across an area to mark it."
+                ? video
+                  ? "Pause on a frame, then click to pin a comment or drag across an area to mark it."
+                  : "Click to pin a comment, or drag across an area to mark it."
                 : "This is an earlier version. Comments here stay with it."}
           </p>
           {canComment && (
@@ -280,7 +308,7 @@ export function ProofReview({
                 </button>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-stone-500">
-                    <span className="font-medium text-stone-800">{p.author}</span> · {p.when} · page {p.page}
+                    <span className="font-medium text-stone-800">{p.author}</span> · {p.when} · {video ? (p.at != null ? `at ${timeLabel(p.at)}` : "video") : `page ${p.page}`}
                     {p.guest && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900">Guest</span>}
                     {p.internal && <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">Internal</span>}
                   </p>

@@ -35,6 +35,8 @@ export async function guestAddComment(
   body: string,
   box?: { w: number; h: number; style?: "box" | "highlight" },
   mentions: string[] = [],
+  _internal?: boolean,
+  at?: number | null,
 ): Promise<Done> {
   const a = await access(token);
   if (!a) return { error: GONE };
@@ -51,6 +53,7 @@ export async function guestAddComment(
     y: +y.toFixed(5),
     body: text,
     mentions: await allowedMentions(a.proofId, mentions),
+    ...(typeof at === "number" && Number.isFinite(at) && at >= 0 ? { at_seconds: +at.toFixed(3) } : {}),
     ...area,
     ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
   });
