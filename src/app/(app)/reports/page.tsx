@@ -4,6 +4,7 @@ import { Empty, PageHeader } from "@/components/ui";
 import { getJobRoles, getPeople, getTeams, getWorkTypes, sp } from "@/lib/data";
 import { daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { requireManager } from "@/lib/session";
+import { ReportTabs } from "@/components/report-tabs";
 import {
   available,
   BREAKDOWNS,
@@ -179,6 +180,7 @@ export default async function ReportsPage({
   return (
     <>
       <PageHeader title="Reports" subtitle="Admins and PMs." />
+      <ReportTabs current="/reports" />
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-4 py-3">
