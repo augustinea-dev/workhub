@@ -27,6 +27,8 @@ export type Company = {
   active: boolean;
 };
 
+export type WorkType = { id: string; name: string; active: boolean; sort_order: number };
+
 export type ProjectType = { code: string; label: string; description: string | null; active: boolean; sort_order: number };
 
 export type Project = {
@@ -43,6 +45,7 @@ export type Project = {
   name_on_project: string | null;
   title: string | null;
   project_type: string | null;
+  work_type_id: string | null;
   cost_code: string | null;
   dropbox_url: string | null;
   billable: boolean;
@@ -139,6 +142,7 @@ export type ProjectTemplate = {
   id: string;
   name: string;
   description: string | null;
+  work_type_id: string | null;
   version: number;
   updated_at: string;
 };

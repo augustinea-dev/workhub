@@ -1,10 +1,10 @@
 import { TIME_CATEGORY_KINDS } from "@/lib/types";
-import { addHoliday, connectDropbox, deleteHoliday, disconnectDropbox, saveJobRole, saveTimeCategory, saveProjectType, saveTeam, updateMember, updateNextReference } from "../actions";
+import { addHoliday, connectDropbox, deleteHoliday, disconnectDropbox, saveJobRole, saveTimeCategory, saveProjectType, saveTeam, saveWorkType, updateMember, updateNextReference } from "../actions";
 import { ConfirmDelete, SubmitButton } from "@/components/client";
 import { Flash, PageHeader } from "@/components/ui";
 import { addWorkingDays, formatDate, formatTimestamp, todayISO } from "@/lib/dates";
 import { dropboxStatus } from "@/lib/dropbox";
-import { getHolidays, getJobRoles, getNextReference, getTimeCategories, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
+import { getHolidays, getJobRoles, getNextReference, getTimeCategories, getPeople, getProjectTypes, getTeams, getWorkTypes, nameOf, personOption, sp } from "@/lib/data";
 import { AssigneePicker } from "@/components/assignee-picker";
 import { pickerOptions } from "@/lib/assignees";
 import { ROLES } from "@/lib/roles";
@@ -35,7 +35,14 @@ export default async function AdminPage({
     getJobRoles(),
     dropboxStatus(),
   ]);
-  const [teams, holidays, categories] = await Promise.all([getTeams(), getHolidays(), getTimeCategories()]);
+  const [teams, holidays, categories, workTypes, { data: typedProjects }] = await Promise.all([
+    getTeams(),
+    getHolidays(),
+    getTimeCategories(),
+    getWorkTypes(),
+    (await createClient()).from("projects").select("work_type_id").not("work_type_id", "is", null),
+  ]);
+  const typeUses = (id: string) => (typedProjects ?? []).filter((x) => x.work_type_id === id).length;
   const today = todayISO();
   const holidayGroups: { name: string; from: string; to: string; ids: string[] }[] = [];
   for (const h of holidays.filter((x) => x.day >= today.slice(0, 4) + "-01-01")) {
@@ -216,6 +223,34 @@ export default async function AdminPage({
         </div>
       </section>
 
+      <section id="project-types" className="card mb-6 overflow-x-auto">
+        <h2 className="border-b border-stone-200 px-4 py-3 text-sm font-semibold">Project types</h2>
+        <div className="space-y-2 px-4 py-3">
+          <p className="mb-1 text-xs text-stone-500">
+            The kind of work a project is, for reporting (Blog, Event, Landing Page). Every new project picks one. Untick Active to
+            retire a type: projects keep it, but it can&apos;t be picked for new ones.
+          </p>
+          {workTypes.map((t) => (
+            <form key={t.id} action={saveWorkType} className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="id" value={t.id} />
+              <input name="name" required defaultValue={t.name} aria-label={`Name for ${t.name}`} className="input min-w-56 flex-1 py-1.5 sm:max-w-md" />
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" name="active" value="on" defaultChecked={t.active} /> Active
+              </label>
+              <span className="text-xs text-stone-400">
+                {typeUses(t.id)} {typeUses(t.id) === 1 ? "project" : "projects"}
+              </span>
+              <SubmitButton className="btn py-1.5">Save</SubmitButton>
+            </form>
+          ))}
+          <form action={saveWorkType} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">
+            <input type="hidden" name="active" value="on" />
+            <input name="name" required placeholder="New project type, e.g. Trade Show" aria-label="New project type" className="input min-w-56 flex-1 py-1.5 sm:max-w-md" />
+            <SubmitButton className="btn py-1.5" pendingText="Adding…">Add type</SubmitButton>
+          </form>
+        </div>
+      </section>
+
       <section id="holidays" className="card mb-6 overflow-x-auto">
         <h2 className="border-b border-stone-200 px-4 py-3 text-sm font-semibold">Holidays</h2>
         <div className="space-y-2 px-4 py-3">
@@ -333,9 +368,9 @@ export default async function AdminPage({
           </p>
         </form>
         <div className="px-4 py-3">
-          <p className="label">Project types</p>
+          <p className="label">Name suffixes</p>
           <p className="mb-3 text-xs text-stone-500">
-            The code goes at the end of project names (for example TA or HC). Codes can&apos;t be changed once added; untick
+            The code at the end of project names (for example TA or HC). Separate from Project types above. Codes can&apos;t be changed once added; untick
             Active to retire one.
           </p>
           <div className="space-y-2">
@@ -359,10 +394,10 @@ export default async function AdminPage({
             ))}
             <form action={saveProjectType} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">
               <input type="hidden" name="active" value="on" />
-              <input name="code" required placeholder="Code" aria-label="New type code" className="input w-20 py-1.5 font-mono" />
-              <input name="label" placeholder="Label" aria-label="New type label" className="input w-40 py-1.5" />
-              <input name="description" placeholder="What it's for" aria-label="New type description" className="input min-w-56 flex-1 py-1.5" />
-              <SubmitButton className="btn py-1.5" pendingText="Adding…">Add type</SubmitButton>
+              <input name="code" required placeholder="Code" aria-label="New suffix code" className="input w-20 py-1.5 font-mono" />
+              <input name="label" placeholder="Label" aria-label="New suffix label" className="input w-40 py-1.5" />
+              <input name="description" placeholder="What it's for" aria-label="New suffix description" className="input min-w-56 flex-1 py-1.5" />
+              <SubmitButton className="btn py-1.5" pendingText="Adding…">Add suffix</SubmitButton>
             </form>
           </div>
         </div>

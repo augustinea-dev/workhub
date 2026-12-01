@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { csvResponse } from "@/lib/csv";
-import { getJobRoles, getPeople, getTeams } from "@/lib/data";
+import { getJobRoles, getPeople, getTeams, getWorkTypes } from "@/lib/data";
 import { daysBetween, todayISO } from "@/lib/dates";
 import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
@@ -17,6 +17,7 @@ import {
   resolveRange,
   VIEWS,
   type Cell,
+  onlyWorkType,
 } from "@/lib/utilization";
 
 const n = (v: number) => +v.toFixed(2);
@@ -33,9 +34,10 @@ export async function GET(request: NextRequest) {
   }
   const view = pick(get("view"), VIEWS, "person");
   const by = view === "project" || view === "task" ? "total" : pick(get("by"), BREAKDOWNS, "total");
-  const [people, teams, roles] = await Promise.all([getPeople(), getTeams(), getJobRoles()]);
+  const [people, teams, roles, workTypes] = await Promise.all([getPeople(), getTeams(), getJobRoles(), getWorkTypes()]);
+  const workType = workTypes.find((t) => t.id === q.get("ptype"));
   const team = teams.find((t) => t.active && t.id === q.get("team"));
-  const data = await loadReportData(range.from, range.to);
+  const data = onlyWorkType(await loadReportData(range.from, range.to), workType?.id ?? null);
   const person = view === "task" ? (people.find((p) => p.active && p.id === q.get("person")) ?? null) : null;
   const report = buildReport({
     people,
@@ -47,7 +49,7 @@ export async function GET(request: NextRequest) {
     teamIds: team ? team.member_ids : null,
   });
   const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const file = `utilization-${view}-${range.from}-to-${range.to}${team ? `-${slug(team.name)}` : ""}${person ? `-${slug(person.full_name)}` : ""}.csv`;
+  const file = `utilization-${view}-${range.from}-to-${range.to}${team ? `-${slug(team.name)}` : ""}${workType ? `-${slug(workType.name)}` : ""}${person ? `-${slug(person.full_name)}` : ""}.csv`;
 
   if (view === "task") {
     const rows = await buildTaskReport({ people, roles, data, from: range.from, to: range.to, teamIds: team ? team.member_ids : null, personId: person?.id ?? null });

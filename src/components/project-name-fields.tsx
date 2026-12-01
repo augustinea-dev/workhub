@@ -65,7 +65,7 @@ export function ProjectNameFields({
         </select>
       </div>
       <div>
-        <label className="label" htmlFor={id("type")}>Project type</label>
+        <label className="label" htmlFor={id("type")}>Name suffix</label>
         <select id={id("type")} name="project_type" value={type} onChange={(e) => setType(e.target.value)} className="input w-full">
           <option value="">None</option>
           {types.map((t) => (

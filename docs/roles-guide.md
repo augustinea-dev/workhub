@@ -26,7 +26,7 @@ Everyone can see all projects and tasks. There is no client access: Workhub is s
 Filters live in the page address, so a filtered view can be bookmarked or shared, and Back works. Dropdowns apply as soon as you change them; search applies when you press Enter. **Clear filters** resets the view. Exports download exactly what you've filtered to.
 
 - **Everyone:**
-  - **Projects:** search by project or client name; filter by Status (Open, All, or one status), Client (including "No client"), Owner (including "No owner") and Type. Click the Project, Client, Next milestone or Due column headings to sort; click again to reverse.
+  - **Projects:** search by project or client name; filter by Status (Open, All, or one status), Client (including "No client"), Owner (including "No owner") and Project type (including "No type"). Click the Project, Client, Next milestone or Due column headings to sort; click again to reverse.
   - **A project's list view:** filter by Assignee (Everyone, Mine, Unassigned, or a person), Status, and Overdue only. Tasks show in the project's own order by default (select **Task** to return to it); sort by Assignee, Due or Status from the column headings instead. Tasks stay grouped under their milestones, and when sorting by a column, done tasks stay at the bottom unless you sort by status.
   - **My Work:** filter your tasks by project or client (shown once your tasks span more than one project).
 - **Admins:** same as everyone.
@@ -42,19 +42,19 @@ Filters live in the page address, so a filtered view can be bookmarked or shared
 
 ## Project names
 
-Every project name is built from its parts, the same way as in Workfront: **reference # _ billing year _ name on project _ title _ project type**, for example `973623_2026_The Lanes_Website_TA`.
+Every project name is built from its parts, the same way as in Workfront: **reference # _ billing year _ name on project _ title _ name suffix**, for example `973623_2026_The Lanes_Website_TA`.
 
 - **Reference #:** each new project gets the next number automatically. Projects brought over from Workfront keep their Workfront number.
 - **Billing year:** the client's billing year, from the project's start date: a calendar year (2026) or a fiscal year (FY27). It can be overridden on a project.
 - **Name on project:** the client's name, or the brand the client wants on projects (Maloney Group's projects say "Precizion Partners"). It can be overridden on a project.
 - **Title:** what the project is, for example "Website".
-- **Project type:** TA or TB (project types that set the proofing flow), HC (hard costs), Monthly (retainer), Initial (setup fee).
+- **Name suffix:** TA or TB (they set the proofing flow, still being worked out), HC (hard costs), Monthly (retainer), Initial (setup fee). This is separate from the **Project type** used for reporting (see [Project types](#project-types)).
 
-- **Everyone:** sees these on the project page and can filter the Projects list by type.
+- **Everyone:** sees these on the project page.
 - **Admins only:**
   - Fill them in when creating or editing a project; the name updates as you type and is saved automatically.
   - On each client: set **Brand used in project names** and **Billing year** (calendar, or fiscal from a given month). Changing them updates that client's project names.
-  - On the Admin page: set the **Next reference number** (it must stay above every number in use) and manage **Project types** (add, rename the label, retire).
+  - On the Admin page: set the **Next reference number** (it must stay above every number in use) and manage **Name suffixes** (add, rename the label, retire).
   - To overwrite a project's name at any time (for example, shorter for QuickBooks, or a Workfront import), open Edit, then **Reference number and custom name**, tick **Use a custom name** and type it. It stays exactly as typed until unticked. Both the built name and the custom name show a character count.
   - Starting next year's work early: change **Billing year** and the name rebuilds.
 
@@ -63,7 +63,7 @@ Every project name is built from its parts, the same way as in Workfront: **refe
 **Where:** Projects in the sidebar.
 
 - **Everyone:** see Open or All projects, each with its client, owner, status, next milestone (with its date and health), open task count and due date.
-- **Admins and PMs:** **+ New project**. Set the title, client, project type, start date, owner, due date and cost code (name on project and billing year fill in from the client). A preview shows the full project name. Optionally pick **Start from template**: a start date is then required, and leaving Due empty uses the template's length.
+- **Admins and PMs:** **+ New project**. Set the title, client, name suffix, **Project type** (required), start date, owner, due date and cost code (name on project and billing year fill in from the client). A preview shows the full project name. Optionally pick **Start from template**: a start date is then required, and leaving Due empty uses the template's length.
 
 ## Project page
 
@@ -85,6 +85,14 @@ Every project name is built from its parts, the same way as in Workfront: **refe
 - **Admins only:**
   - Delete the project and its tasks.
   - **Create Dropbox folder** (in Project details) for a project with no folder link yet, once Dropbox is connected.
+
+## Project types
+
+The kind of work a project is, for reporting on volumes and hours: Blog, Event, Landing Page, Social Media and so on (the list from the PM, 36 types to start).
+
+- **Everyone:** sees a project's type in Project details and in a **Type** column on the Projects list, can filter the Projects list by it, and gets it in the projects CSV export.
+- **Admins and PMs:** every new project must pick one (on **+ New project**). A template can carry a type, which fills it in when the template is picked. **Edit project** changes it, and it can't be cleared once set. Projects created before this have none until someone edits them. **Reports** can be filtered by Project type.
+- **Admins only:** manage the list on the Admin page, under **Project types**: add, rename, or untick Active to retire one. Retired types stay on their projects but can't be picked for new ones.
 
 ## Project statuses
 
@@ -300,7 +308,7 @@ Files open in Excel or Google Sheets.
 - **Parent tasks add up their subtasks:** Planned Duration runs from the earliest start to the latest finish, and Planned Hours is the total. Their start, duration and hours can't be typed in, and people and open roles go on the subtasks (when a task gets its first subtask, its people and roles move down onto it).
 - **Edit** opens a task's form in place. **+ Subtask** adds a task under that row.
 - **Preview dates for a start on** shows the real dates for any start date.
-- Use a template from **+ New project** on the Projects page. The whole structure is copied, with dates from the start date. Default assignees who are inactive are left Unassigned. **Save as template** on a project copies its full structure back into a new template.
+- Use a template from **+ New project** on the Projects page. The whole structure is copied, with dates from the start date. Default assignees who are inactive are left Unassigned. **Save as template** on a project copies its full structure (and project type) back into a new template. A template can have a **Project type**, filled in on new projects made from it.
 - Working days skip weekends and the holidays on the Admin page.
 - Changing or deleting a template doesn't affect projects already created from it.
 - CPs and Users don't see templates.
@@ -322,7 +330,7 @@ Files open in Excel or Google Sheets.
 - **Future dates work:** pick next week or next month to see planned load against capacity before the work happens.
 - **Break down** by week or month to see each period side by side. Each cell shows planned ÷ available, the hours, and what was worked so far.
 - **Unscheduled:** open tasks with estimates but no dates are listed below the report, since they can't be placed on the calendar.
-- **Filters:** this, last or next week; this, last or next month; custom dates; and a team.
+- **Filters:** this, last or next week; this, last or next month; custom dates; a team; and a **Project type** (counts only hours and plans on projects of that type; time off still counts against available hours).
 - **Export CSV** follows the view, dates, team, person and breakdown.
 
 ## Workload (Admins, PMs and CPs)
@@ -353,7 +361,8 @@ Files open in Excel or Google Sheets.
 - **Job roles:** the list of roles people can hold and tasks can ask for.
 - **General Time:** the timesheet rows that aren't on a project, in two groups (Agency and Non-Client). Each counts as Agency work (worked, never billable), Time off or Holiday. Rename, regroup or untick Active to hide one; logged time is kept.
 - **Holidays:** days the agency is closed. Add one day, or a From and To range such as Thanksgiving, Nov 25 to Nov 27 (weekends are skipped, days already on the list are left as they are). A range shows as one line and is removed in one click. Template dates skip them, and Reports leave them out of available and planned hours. Adding one doesn't move dates on existing projects. Everyone can see holidays; only Admins add or remove them.
-- **Project names:** the next reference number, and the list of project types.
+- **Project types:** the list of project types for reporting (add, rename, retire), with how many projects use each.
+- **Project names:** the next reference number, and the list of name suffixes.
 - **Dropbox:** connect Workhub to Dropbox once for the agency. After that, each new project gets a folder (client, then project name) and its link fills in automatically. If a folder can't be made, the project is still created and you see why. Disconnect stops new folders; existing links keep working.
 - **Recent changes:** the latest changes across Workhub and who made them.
 

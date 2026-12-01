@@ -7,7 +7,8 @@ import { ConfirmDelete, SubmitButton } from "@/components/client";
 import { Empty, Flash } from "@/components/ui";
 import { addWorkingDays, formatDay, isValidISODate, todayISO } from "@/lib/dates";
 import { pickerOptions } from "@/lib/assignees";
-import { getHolidays, getJobRoles, getPeople, sp } from "@/lib/data";
+import { getHolidays, getJobRoles, getPeople, getWorkTypes, sp } from "@/lib/data";
+import { WorkTypeSelect } from "@/components/work-type-select";
 import { requireManager } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import type { JobRole, Profile, ProjectTemplate, TemplateTask } from "@/lib/types";
@@ -122,7 +123,7 @@ export default async function TemplatePage({
     supabase.from("template_tasks").select("*, template_task_assignees(profile_id), template_task_role_slots(id, role_id)").eq("template_id", id),
     getPeople(),
   ]);
-  const jobRoles = await getJobRoles();
+  const [jobRoles, workTypes] = await Promise.all([getJobRoles(), getWorkTypes()]);
   if (!template) notFound();
 
   const t = template as ProjectTemplate;
@@ -327,6 +328,11 @@ export default async function TemplatePage({
                 <label className="label" htmlFor="description">Description</label>
                 <textarea id="description" name="description" rows={4} defaultValue={t.description ?? ""} className="input w-full" />
                 <p className="mt-1 text-xs text-stone-500">Copied to each new project.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="work_type_id">Project type</label>
+                <WorkTypeSelect id="work_type_id" types={workTypes} defaultValue={t.work_type_id} />
+                <p className="mt-1 text-xs text-stone-500">Filled in on new projects made from this template.</p>
               </div>
               <SubmitButton>Save template</SubmitButton>
             </form>

@@ -81,7 +81,7 @@ type ProjectLike = {
   due_date: string | null;
   owner_id: string | null;
   company_id: string | null;
-  project_type?: string | null;
+  work_type_id?: string | null;
   company: { name: string } | null;
   tasks: { id: string; title: string; status: TaskStatus; due_date: string | null; is_milestone: boolean; milestone_id: string | null }[];
 };
@@ -102,7 +102,7 @@ export function filterAndSortProjects<T extends ProjectLike>(rows: T[], f: Proje
       (!f.client || (f.client === "none" ? !p.company_id : p.company_id === f.client)) &&
       (!f.owner ||
         (f.owner === "none" ? !p.owner_id : f.owner.startsWith("team:") ? inTeam(f.owner, p.owner_id, teams) : p.owner_id === f.owner)) &&
-      (!f.type || (f.type === "none" ? !p.project_type : p.project_type === f.type)) &&
+      (!f.type || (f.type === "none" ? !p.work_type_id : p.work_type_id === f.type)) &&
       (!q || p.name.toLowerCase().includes(q) || !!p.company?.name.toLowerCase().includes(q)),
   );
   const key = (p: T): string | null | undefined =>

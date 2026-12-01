@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { Company, JobRole, Profile, ProjectType, Team, TimeCategory } from "@/lib/types";
+import type { Company, JobRole, Profile, ProjectType, WorkType, Team, TimeCategory } from "@/lib/types";
 
 export const getPeople = cache(async (): Promise<Profile[]> => {
   const supabase = await createClient();
@@ -49,6 +49,12 @@ export const getProjectTypes = cache(async (): Promise<ProjectType[]> => {
   const supabase = await createClient();
   const { data } = await supabase.from("project_types").select("*").order("code");
   return (data ?? []) as ProjectType[];
+});
+
+export const getWorkTypes = cache(async (): Promise<WorkType[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("work_types").select("id, name, active, sort_order").order("name");
+  return (data ?? []) as WorkType[];
 });
 
 export const getNextReference = cache(async (): Promise<number | null> => {

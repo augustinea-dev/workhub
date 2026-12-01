@@ -12,8 +12,9 @@ import {
   type ProjectSort,
 } from "@/lib/list-filters";
 import { nextMilestone } from "@/lib/milestones";
-import { getCompanies, getNextReference, getPeople, getProjectTypes, getTeams, nameOf, personOption, sp } from "@/lib/data";
+import { getCompanies, getNextReference, getPeople, getProjectTypes, getTeams, getWorkTypes, nameOf, personOption, sp } from "@/lib/data";
 import { canManageWork } from "@/lib/roles";
+import { WorkTypeSelect } from "@/components/work-type-select";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PROJECT_STATUSES, type ProjectStatus, type TaskStatus } from "@/lib/types";
@@ -26,7 +27,7 @@ type Row = {
   due_date: string | null;
   owner_id: string | null;
   company_id: string | null;
-  project_type: string | null;
+  work_type_id: string | null;
   company: { name: string } | null;
   tasks: {
     id: string;
@@ -50,17 +51,18 @@ export default async function ProjectsPage({
 
   const query = supabase
     .from("projects")
-    .select("id, name, title, status, due_date, owner_id, company_id, project_type, company:companies(name), tasks(id, title, status, due_date, is_milestone, milestone_id)");
+    .select("id, name, title, status, due_date, owner_id, company_id, work_type_id, company:companies(name), tasks(id, title, status, due_date, is_milestone, milestone_id)");
 
-  const [{ data }, people, companies, { data: templateData }, projectTypes, nextReference] = await Promise.all([
+  const [{ data }, people, companies, { data: templateData }, projectTypes, nextReference, workTypes] = await Promise.all([
     query,
     getPeople(),
     getCompanies(),
     canManageWork(me.role)
-      ? supabase.from("project_templates").select("id, name").order("name")
-      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+      ? supabase.from("project_templates").select("id, name, work_type_id").order("name")
+      : Promise.resolve({ data: [] as { id: string; name: string; work_type_id: string | null }[] }),
     getProjectTypes(),
     getNextReference(),
+    getWorkTypes(),
   ]);
   const templates = templateData ?? [];
   const today = todayISO();
@@ -104,6 +106,17 @@ export default async function ProjectsPage({
             idPrefix="new"
           />
           <div className="grid content-start gap-3">
+            <div>
+              <label className="label" htmlFor="work_type_id">Project type</label>
+              <WorkTypeSelect
+                id="work_type_id"
+                types={workTypes}
+                required
+                templateSelectId="template_id"
+                templateTypes={Object.fromEntries(templates.filter((t) => t.work_type_id).map((t) => [t.id, t.work_type_id!]))}
+              />
+              <p className="mt-1 text-xs text-stone-500">For reporting. A template with a type fills it in.</p>
+            </div>
             <div>
               <label className="label" htmlFor="owner_id">Owner</label>
               <select id="owner_id" name="owner_id" className="input w-full" defaultValue={me.id}>
@@ -203,12 +216,12 @@ export default async function ProjectsPage({
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="f_type">Type</label>
-          <select id="f_type" name="type" defaultValue={f.type} className="input">
+          <label className="label" htmlFor="f_type">Project type</label>
+          <select id="f_type" name="type" defaultValue={f.type} className="input max-w-64">
             <option value="">Any type</option>
             <option value="none">No type</option>
-            {projectTypes.map((t) => (
-              <option key={t.code} value={t.code}>{t.code === t.label ? t.code : `${t.code} (${t.label})`}</option>
+            {workTypes.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}{t.active ? "" : " (retired)"}</option>
             ))}
           </select>
         </div>
@@ -237,6 +250,7 @@ export default async function ProjectsPage({
               <tr>
                 {sortHead("name", "Project")}
                 {sortHead("client", "Client")}
+                <th className="table-head">Type</th>
                 <th className="table-head">Owner</th>
                 <th className="table-head">Status</th>
                 {sortHead("milestone", "Next milestone")}
@@ -263,6 +277,7 @@ export default async function ProjectsPage({
                       </Link>
                     </td>
                     <td className="table-cell text-stone-600">{p.company?.name ?? "—"}</td>
+                    <td className="table-cell max-w-48 text-stone-600">{workTypes.find((t) => t.id === p.work_type_id)?.name ?? <span className="text-stone-400">Not set</span>}</td>
                     <td className="table-cell text-stone-600">{nameOf(people, p.owner_id)}</td>
                     <td className="table-cell"><ProjectBadge status={p.status} /></td>
                     <td className="table-cell">
