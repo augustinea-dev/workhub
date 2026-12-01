@@ -337,6 +337,8 @@ Files open in Excel or Google Sheets.
 
 - **Non-client hours** (the third tab on Reports): hours logged to General Time rows (internal Agency work, time off, holidays) for any date range, one row per person and one column per General Time row, grouped Agency and Non-Client, with totals. **Show** narrows it to Agency work, Time off or Holidays; there's a **Team** filter and **Export CSV** (the same table). Only rows and people with hours are shown. Client project time stays in Utilization.
 
+- **Project types** (the fourth tab on Reports): for any date range, each project type with how many projects **Started** (start date in the range, or created date when there's none), were **Open** (Active or On hold at some point in the range) and were **Completed** (marked Complete in the range), plus hours and billable hours logged on them in the range. "Not set" collects projects without a type. Filter by **Client**; select a type to open the Projects list filtered to it. **Export CSV** matches the table.
+
 ## Workload (Admins, PMs and CPs)
 
 - **What it shows:** everyone's planned hours, day by day, starting this week and showing 3 weeks. Scroll right (or select **Show 3 more weeks**) to keep going, up to a year. The arrows move a week at a time; **This week** jumps back. Filter by **Team**.
