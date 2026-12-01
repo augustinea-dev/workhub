@@ -102,7 +102,7 @@ export function workingDaysIn(from: string, to: string, holidays: ReadonlySet<st
   return out;
 }
 
-async function pages<T>(build: (start: number, end: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
+export async function pages<T>(build: (start: number, end: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
   const size = 1000;
   const out: T[] = [];
   for (let start = 0; ; start += size) {

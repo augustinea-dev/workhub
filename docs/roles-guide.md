@@ -333,6 +333,8 @@ Files open in Excel or Google Sheets.
 - **Filters:** this, last or next week; this, last or next month; custom dates; a team; and a **Project type** (counts only hours and plans on projects of that type; time off still counts against available hours).
 - **Export CSV** follows the view, dates, team, person and breakdown.
 
+- **Open timesheets** (the second tab on Reports): everyone's timesheet for the last 4, 8, 13 or 26 finished weeks, one column per week. Each week shows **Approved**, **Waiting** (submitted, needs approval), **Returned** or **Missing** (not submitted), with hours logged against the person's weekly hours (red when short). Weeks before someone joined show a dash, and this week is left out until it ends. Totals at the top, a **Team** filter, **With open weeks** (default) or **Everyone**, and **Export CSV** (one row per person and week). Admins can select a week to open that timesheet. PMs can see every timesheet's status here but can't approve; approving stays with Admins and team managers.
+
 ## Workload (Admins, PMs and CPs)
 
 - **What it shows:** everyone's planned hours, day by day, starting this week and showing 3 weeks. Scroll right (or select **Show 3 more weeks**) to keep going, up to a year. The arrows move a week at a time; **This week** jumps back. Filter by **Team**.
