@@ -3,6 +3,7 @@ import Link from "next/link";
 const TABS = [
   { href: "/reports", label: "Utilization" },
   { href: "/reports/timesheets", label: "Open timesheets" },
+  { href: "/reports/non-client", label: "Non-client hours" },
 ] as const;
 
 export function ReportTabs({ current }: { current: (typeof TABS)[number]["href"] }) {

@@ -335,6 +335,8 @@ Files open in Excel or Google Sheets.
 
 - **Open timesheets** (the second tab on Reports): everyone's timesheet for the last 4, 8, 13 or 26 finished weeks, one column per week. Each week shows **Approved**, **Waiting** (submitted, needs approval), **Returned** or **Missing** (not submitted), with hours logged against the person's weekly hours (red when short). Weeks before someone joined show a dash, and this week is left out until it ends. Totals at the top, a **Team** filter, **With open weeks** (default) or **Everyone**, and **Export CSV** (one row per person and week). Admins can select a week to open that timesheet. PMs can see every timesheet's status here but can't approve; approving stays with Admins and team managers.
 
+- **Non-client hours** (the third tab on Reports): hours logged to General Time rows (internal Agency work, time off, holidays) for any date range, one row per person and one column per General Time row, grouped Agency and Non-Client, with totals. **Show** narrows it to Agency work, Time off or Holidays; there's a **Team** filter and **Export CSV** (the same table). Only rows and people with hours are shown. Client project time stays in Utilization.
+
 ## Workload (Admins, PMs and CPs)
 
 - **What it shows:** everyone's planned hours, day by day, starting this week and showing 3 weeks. Scroll right (or select **Show 3 more weeks**) to keep going, up to a year. The arrows move a week at a time; **This week** jumps back. Filter by **Team**.
