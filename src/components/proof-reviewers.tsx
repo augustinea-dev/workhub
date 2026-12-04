@@ -2,9 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addProofReviewer, removeProofReviewer, setProofDecisionRule, setProofReviewerRole, setProofSignoff } from "@/app/(app)/proofs/actions";
+import { addProofReviewer, removeProofReviewer, setProofDecisionRule, setProofReviewerFocus, setProofReviewerRole, setProofSignoff } from "@/app/(app)/proofs/actions";
+import { FOCUS_CATEGORIES, categoryInfo, type CommentCategory } from "@/lib/proofing";
 
-export type ReviewerRow = { id: string; profileId: string; name: string; approver: boolean; decision: "approved" | "changes_requested" | null };
+export type ReviewerRow = {
+  id: string;
+  profileId: string;
+  name: string;
+  approver: boolean;
+  focus: CommentCategory | null;
+  decision: "approved" | "changes_requested" | null;
+};
 
 const DECISION = {
   approved: { label: "Approved", tone: "bg-emerald-100 text-emerald-900" },
@@ -76,6 +84,24 @@ export function ProofReviewers({
                 </select>
               ) : (
                 <span className="text-xs text-stone-500">{r.approver ? "Reviewer & Approver" : "Reviewer"}</span>
+              )}
+              {canManage ? (
+                <select
+                  aria-label={`Focus for ${r.name}`}
+                  value={r.focus ?? ""}
+                  disabled={pending}
+                  onChange={(e) => run(() => setProofReviewerFocus(proofId, r.id, e.target.value))}
+                  className="input py-1 text-xs"
+                >
+                  <option value="">Any focus</option>
+                  {FOCUS_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              ) : (
+                r.focus && (
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${categoryInfo(r.focus).tone}`}>{categoryInfo(r.focus).label}</span>
+                )
               )}
               {r.approver && (
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.decision ? DECISION[r.decision].tone : "bg-stone-100 text-stone-600"}`}>
