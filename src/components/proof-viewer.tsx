@@ -148,7 +148,7 @@ export function ProofViewer({
           <a href={fileUrl} download={fileName} className="ml-2 rounded px-2 py-1 font-medium text-blue-700 hover:bg-stone-100">Download</a>
         </div>
       </div>
-      <div ref={box} className="max-h-[calc(100vh-14rem)] overflow-auto bg-stone-200/70 p-4">
+      <div ref={box} data-proof-scroll className="max-h-[calc(100vh-14rem)] overflow-auto bg-stone-200/70 p-4">
         {error ? (
           <p className="rounded-md bg-white p-6 text-center text-sm text-stone-600">{error}</p>
         ) : isPdf ? (
