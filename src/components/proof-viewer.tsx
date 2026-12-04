@@ -13,6 +13,7 @@ export type VideoMarker = { id: string; t: number; pin: number | null; resolved:
 
 export function ProofViewer({
   url,
+  fileKey,
   mime,
   fileName,
   overlay,
@@ -23,6 +24,7 @@ export function ProofViewer({
   onMarker,
 }: {
   url: string;
+  fileKey?: string;
   mime: string;
   fileName: string;
   overlay?: (page: number) => ReactNode;
@@ -32,6 +34,10 @@ export function ProofViewer({
   markers?: VideoMarker[];
   onMarker?: (id: string) => void;
 }) {
+  const sourceKey = fileKey ?? url.split("?")[0];
+  const [source, setSource] = useState({ key: sourceKey, url });
+  if (source.key !== sourceKey) setSource({ key: sourceKey, url });
+  const fileUrl = source.url;
   const [drag, setDrag] = useState<{ page: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [boxWidth, setBoxWidth] = useState(0);
@@ -61,7 +67,7 @@ export function ProofViewer({
     (async () => {
       const pdfjs = (await import(/* webpackIgnore: true */ PDFJS_URL)) as typeof import("pdfjs-dist");
       pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
-      loaded = await pdfjs.getDocument({ url }).promise;
+      loaded = await pdfjs.getDocument({ url: fileUrl }).promise;
       const out: PageSize[] = [];
       for (let i = 1; i <= loaded.numPages; i++) {
         const v = (await loaded.getPage(i)).getViewport({ scale: 1 });
@@ -77,7 +83,7 @@ export function ProofViewer({
       cancelled = true;
       loaded?.destroy();
     };
-  }, [url, isPdf]);
+  }, [fileUrl, isPdf]);
 
   const width = Math.max(200, Math.floor((boxWidth - 32) * ZOOMS[zoom]));
 
@@ -139,7 +145,7 @@ export function ProofViewer({
               {i === 0 ? "Fit" : `${Math.round(z * 100)}%`}
             </button>
           ))}
-          <a href={url} download={fileName} className="ml-2 rounded px-2 py-1 font-medium text-blue-700 hover:bg-stone-100">Download</a>
+          <a href={fileUrl} download={fileName} className="ml-2 rounded px-2 py-1 font-medium text-blue-700 hover:bg-stone-100">Download</a>
         </div>
       </div>
       <div ref={box} className="max-h-[calc(100vh-14rem)] overflow-auto bg-stone-200/70 p-4">
@@ -163,7 +169,7 @@ export function ProofViewer({
           </div>
         ) : video ? (
           <VideoStage
-            url={url}
+            url={fileUrl}
             width={width}
             fit={zoom === 0}
             handlers={pointer(1)}
@@ -179,7 +185,7 @@ export function ProofViewer({
           <div className="flex justify-center">
             <div data-page={1} {...pointer(1)} className={`relative shrink-0 select-none shadow ${onPageClick ? "cursor-crosshair" : ""}`} style={{ width }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={fileName} className="block h-auto w-full select-none" draggable={false} />
+              <img src={fileUrl} alt={fileName} className="block h-auto w-full select-none" draggable={false} />
               {overlay?.(1)}
               {liveBox(1)}
             </div>
@@ -265,8 +271,6 @@ function VideoStage({
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const [src, setSrc] = useState(url);
-  if (src !== url && src.split("?")[0] !== url.split("?")[0]) setSrc(url);
   const stageWidth = fit ? Math.max(240, Math.min(width, Math.floor((viewH - 340) * aspect))) : width;
 
   useEffect(() => {
@@ -331,7 +335,7 @@ function VideoStage({
       >
         <video
           ref={ref}
-          src={src}
+          src={url}
           preload="metadata"
           playsInline
           className="block h-auto w-full"

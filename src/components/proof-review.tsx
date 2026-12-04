@@ -227,6 +227,7 @@ export function ProofReview({
       <div className="min-w-0 border-stone-200 lg:border-r">
         <ProofViewer
           url={url}
+          fileKey={versionId}
           mime={mime}
           fileName={fileName}
           overlay={overlay}

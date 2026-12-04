@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireManager, requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, proofingOn } from "@/lib/proofing";
+import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, mimeFromName, proofingOn } from "@/lib/proofing";
+import { fileById, folderFromLink, listFiles, type DropboxFile } from "@/lib/dropbox";
 import { GUEST_LINK_DAYS, guestLink, newGuestToken } from "@/lib/proof-guests";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -63,6 +64,66 @@ export async function addProofVersion(proofId: string, file: Uploaded): Promise<
   return { proofId };
 }
 
+async function dropboxFolderFor(supabase: Awaited<ReturnType<typeof createClient>>, taskId: string) {
+  const { data: allowed } = await supabase.rpc("can_upload_proof", { p_task: taskId });
+  if (!allowed) return { error: "Only Admins, PMs and the task's people can add proofs." };
+  const { data: task } = await supabase.from("tasks").select("project:projects(dropbox_url)").eq("id", taskId).maybeSingle();
+  const link = (task?.project as unknown as { dropbox_url: string | null } | null)?.dropbox_url;
+  if (!link) return { error: "This project doesn't have a Dropbox folder yet. An Admin can create one on the project page." };
+  try {
+    const folder = await folderFromLink(link);
+    if (!folder) return { error: "Workhub can't reach this project's Dropbox folder. It may be outside the folders Workhub's Dropbox connection can open." };
+    return { folder };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't reach Dropbox." };
+  }
+}
+
+export async function listDropboxProofFiles(taskId: string): Promise<{ error?: string; files?: DropboxFile[]; folder?: string }> {
+  await gate();
+  const supabase = await createClient();
+  const found = await dropboxFolderFor(supabase, taskId);
+  if (!found.folder) return { error: found.error };
+  try {
+    const files = await listFiles(found.folder, (name) => !!mimeFromName(name));
+    return { files, folder: found.folder.display };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't list the Dropbox folder." };
+  }
+}
+
+export async function addDropboxProof(taskId: string, proofId: string | null, title: string, fileId: string): Promise<Result> {
+  await gate();
+  const supabase = await createClient();
+  if (proofId) {
+    const { data: proof } = await supabase.from("proofs").select("task_id").eq("id", proofId).maybeSingle();
+    if (!proof) return { error: "That proof no longer exists." };
+    if (proof.task_id !== taskId) return { error: "That proof belongs to another task." };
+  }
+  const found = await dropboxFolderFor(supabase, taskId);
+  if (!found.folder) return { error: found.error };
+  const file = await fileById(fileId).catch(() => null);
+  if (!file) return { error: "That file isn't in Dropbox any more. Refresh the list and pick again." };
+  if (!file.lower.startsWith(`${found.folder.lower}/`)) return { error: "Pick a file from this project's Dropbox folder." };
+  const mime = mimeFromName(file.name);
+  if (!mime) return { error: "Proofs can be PDF, PNG, JPG, WebP or MP4 files." };
+  if (!(file.size > 0)) return { error: "That file is empty." };
+  const version = { file_name: file.name, mime_type: mime, size_bytes: file.size, dropbox_id: file.id, dropbox_rev: file.rev, dropbox_path: file.path };
+
+  let id = proofId;
+  if (!id) {
+    const name = title.trim() || file.name.replace(/\.[^.]+$/, "");
+    const { data: proof, error } = await supabase.from("proofs").insert({ task_id: taskId, title: name }).select("id").single();
+    if (error || !proof) return { error: error?.message ?? "Couldn't create the proof." };
+    id = proof.id as string;
+  }
+  const { error: vErr } = await supabase.from("proof_versions").insert({ proof_id: id, ...version });
+  if (vErr) return { error: vErr.message, proofId: proofId ? undefined : id };
+  revalidatePath(`/proofs/${id}`);
+  revalidatePath(`/tasks/${taskId}`);
+  return { proofId: id };
+}
+
 export async function renameProof(fd: FormData) {
   await gate();
   const id = String(fd.get("id") ?? "");
@@ -84,7 +145,7 @@ export async function deleteProof(fd: FormData) {
   const supabase = await createClient();
   const { data: proof } = await supabase.from("proofs").select("task_id, proof_versions(storage_path)").eq("id", id).maybeSingle();
   if (!proof) redirect("/");
-  const paths = ((proof.proof_versions ?? []) as { storage_path: string }[]).map((v) => v.storage_path);
+  const paths = ((proof.proof_versions ?? []) as { storage_path: string | null }[]).flatMap((v) => (v.storage_path ? [v.storage_path] : []));
   const { error } = await supabase.from("proofs").delete().eq("id", id);
   if (error) redirect(`/proofs/${id}?error=${encodeURIComponent(error.message)}`);
   if (paths.length) await supabase.storage.from(PROOF_BUCKET).remove(paths);

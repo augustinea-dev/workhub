@@ -12,6 +12,12 @@ export const PROOF_TYPES: Record<string, string> = {
 
 export const isVideo = (mime: string) => mime.startsWith("video/");
 
+const MIME_BY_EXT: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", mp4: "video/mp4" };
+
+export function mimeFromName(name: string): string | null {
+  return MIME_BY_EXT[name.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+}
+
 export function timeLabel(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600);
@@ -40,7 +46,10 @@ export type ProofVersion = {
   id: string;
   proof_id: string;
   number: number;
-  storage_path: string;
+  storage_path: string | null;
+  dropbox_id: string | null;
+  dropbox_rev: string | null;
+  dropbox_path: string | null;
   file_name: string;
   mime_type: string;
   size_bytes: number;
