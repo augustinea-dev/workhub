@@ -134,6 +134,9 @@ export default async function ProofPage({
     category: asCategory(c.category) ?? "general",
   }));
   const here = `/proofs/${id}`;
+  const shownAt = version ? versions.indexOf(version) : 0;
+  const [newer, older] = shownAt < versions.length - 1 ? [versions[shownAt], versions[shownAt + 1]] : [versions[shownAt - 1], versions[shownAt]];
+  const compareHref = newer && older ? `${here}/compare?a=${older.number}&b=${newer.number}` : here;
 
   return (
     <>
@@ -174,6 +177,14 @@ export default async function ProofPage({
                 </Link>
               ))}
             </nav>
+            {versions.length > 1 && (
+              <Link
+                href={compareHref}
+                className="rounded-md border border-stone-300 px-2.5 py-1 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Compare side by side
+              </Link>
+            )}
             {version && (
               <span className="ml-auto text-xs text-stone-500">
                 <span title={version.dropbox_path ?? undefined}>{version.file_name}</span>
