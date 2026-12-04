@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireManager, requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, mimeFromName, proofingOn } from "@/lib/proofing";
+import { PROOF_BUCKET, PROOF_MAX_BYTES, PROOF_TYPES, asCategory, mimeFromName, proofingOn } from "@/lib/proofing";
 import { fileById, folderFromLink, listFiles, type DropboxFile } from "@/lib/dropbox";
 import { GUEST_LINK_DAYS, guestLink, newGuestToken } from "@/lib/proof-guests";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -170,6 +170,7 @@ export async function addProofComment(
   mentions: string[] = [],
   internal = false,
   at?: number | null,
+  category?: string,
 ): Promise<Done> {
   await gate();
   const text = body.trim();
@@ -189,6 +190,7 @@ export async function addProofComment(
       author_id: me.id,
       mentions: [...new Set(mentions)],
       internal,
+      category: asCategory(category) ?? "general",
       ...(typeof at === "number" && Number.isFinite(at) && at >= 0 ? { at_seconds: +at.toFixed(3) } : {}),
       ...area,
       ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),
@@ -219,6 +221,27 @@ export async function resolveProofComment(commentId: string, resolved: boolean):
   const supabase = await createClient();
   const { error } = await supabase.rpc("resolve_proof_comment", { p_comment: commentId, p_resolved: resolved });
   return error ? { error: error.message } : {};
+}
+
+export async function setProofCommentCategory(commentId: string, category: string): Promise<Done> {
+  await gate();
+  const cat = asCategory(category);
+  if (!cat) return { error: "Pick a category." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_proof_comment_category", { p_comment: commentId, p_category: cat });
+  return error ? { error: error.message } : {};
+}
+
+export async function setProofReviewerFocus(proofId: string, reviewerId: string, focus: string): Promise<Done> {
+  await gate();
+  const value = focus ? asCategory(focus) : null;
+  if (focus && (!value || value === "general")) return { error: "Pick a focus." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("proof_reviewers").update({ focus: value }).eq("id", reviewerId).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only Admins, PMs, the project owner and the task's people can change reviewers." };
+  revalidatePath(`/proofs/${proofId}`);
+  return {};
 }
 
 export async function deleteProofComment(commentId: string): Promise<Done> {

@@ -4,7 +4,7 @@ import { ProofReview, type ReviewComment } from "@/components/proof-review";
 import { formatTimestamp } from "@/lib/dates";
 import { guestFromToken, guestMentionPeople } from "@/lib/proof-guests";
 import { proofFileUrl } from "@/lib/proof-files";
-import { proofStatus, type ProofStatus } from "@/lib/proofing";
+import { asCategory, proofStatus, type ProofStatus } from "@/lib/proofing";
 import { createServiceClient } from "@/lib/supabase/service";
 import { guestAddComment, guestDecide, guestReply } from "../actions";
 
@@ -51,7 +51,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
     proofFileUrl(db, version),
     db
       .from("proof_comments")
-      .select("id, parent_id, author_id, guest_id, body, page, x, y, w, h, style, pin, resolved_at, created_at, at_seconds, author:profiles!proof_comments_author_id_fkey(full_name), guest:proof_guests(name, company)")
+      .select("id, parent_id, author_id, guest_id, body, page, x, y, w, h, style, pin, resolved_at, created_at, at_seconds, category, author:profiles!proof_comments_author_id_fkey(full_name), guest:proof_guests(name, company)")
       .eq("version_id", version.id)
       .eq("internal", false)
       .order("created_at"),
@@ -67,7 +67,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
   type Row = {
     id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; body: string; page: number | null;
     x: number | null; y: number | null; w: number | null; h: number | null; style: string; pin: number | null; resolved_at: string | null;
-    created_at: string; at_seconds: number | null; author: { full_name: string } | null; guest: { name: string; company: string | null } | null;
+    created_at: string; at_seconds: number | null; category: string; author: { full_name: string } | null; guest: { name: string; company: string | null } | null;
   };
   const comments: ReviewComment[] = ((commentData ?? []) as unknown as Row[]).map((c) => ({
     id: c.id,
@@ -87,6 +87,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
     at: c.at_seconds == null ? null : Number(c.at_seconds),
+    category: asCategory(c.category) ?? "general",
   }));
   const project = (proof.task as unknown as { project: { title: string | null; name: string; company: { name: string } | null } }).project;
   const status = proofStatus(proof.status as ProofStatus);

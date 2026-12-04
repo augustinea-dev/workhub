@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { guestFromToken, guestMentionPeople } from "@/lib/proof-guests";
+import { asCategory } from "@/lib/proofing";
 import { createServiceClient } from "@/lib/supabase/service";
 
 type Done = { error?: string };
@@ -37,6 +38,7 @@ export async function guestAddComment(
   mentions: string[] = [],
   _internal?: boolean,
   at?: number | null,
+  category?: string,
 ): Promise<Done> {
   const a = await access(token);
   if (!a) return { error: GONE };
@@ -53,6 +55,7 @@ export async function guestAddComment(
     y: +y.toFixed(5),
     body: text,
     mentions: await allowedMentions(a.proofId, mentions),
+    category: asCategory(category) ?? "general",
     ...(typeof at === "number" && Number.isFinite(at) && at >= 0 ? { at_seconds: +at.toFixed(3) } : {}),
     ...area,
     ...(box?.style === "highlight" && "w" in area ? { style: "highlight" } : {}),

@@ -11,7 +11,7 @@ import { Flash } from "@/components/ui";
 import { getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
 import { proofFileUrl } from "@/lib/proof-files";
-import { proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
+import { asCategory, proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
 import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +66,7 @@ export default async function ProofPage({
     ? await supabase.from("proof_comments").select("id", { count: "exact" }).eq("version_id", latestId).is("parent_id", null).is("resolved_at", null)
     : { data: [] };
   const [{ data: reviewerData }, { data: decisionData }, { data: projectPeople }, { data: guestData }] = await Promise.all([
-    supabase.from("proof_reviewers").select("id, profile_id, approver").eq("proof_id", id).order("created_at"),
+    supabase.from("proof_reviewers").select("id, profile_id, approver, focus").eq("proof_id", id).order("created_at"),
     latestId ? supabase.from("proof_decisions").select("profile_id, decision").eq("version_id", latestId) : Promise.resolve({ data: [] }),
     supabase.from("tasks").select("task_assignees(profile_id)").eq("project_id", proof.task.project.id),
     supabase.from("proof_guests").select("id, name, email, company, approver, expires_at, revoked_at, last_seen_at").eq("proof_id", id).order("created_at"),
@@ -94,13 +94,15 @@ export default async function ProofPage({
     lastSeen: g.last_seen_at ? formatTimestamp(g.last_seen_at) : null,
     decision: guestDecisions.get(g.id) ?? null,
   }));
-  const reviewerRows: ReviewerRow[] = ((reviewerData ?? []) as { id: string; profile_id: string; approver: boolean }[]).map((r) => ({
+  const reviewerRows: ReviewerRow[] = ((reviewerData ?? []) as { id: string; profile_id: string; approver: boolean; focus: string | null }[]).map((r) => ({
     id: r.id,
     profileId: r.profile_id,
     name: r.profile_id === me.id ? "You" : nameOf(people, r.profile_id),
     approver: r.approver,
+    focus: asCategory(r.focus),
     decision: decisions.get(r.profile_id) ?? null,
   }));
+  const myFocus = reviewerRows.find((r) => r.profileId === me.id)?.focus ?? "general";
   const amApprover = reviewerRows.some((r) => r.profileId === me.id && r.approver);
   const canDecide = !closed && (canOverride || amApprover);
   const onProject = new Set<string>([
@@ -110,7 +112,7 @@ export default async function ProofPage({
   const canManageReviewers = !closed && (canManage || project.owner_id === me.id || proof.created_by === me.id || proof.task.task_assignees.some((a) => a.profile_id === me.id));
   const canComment = canManageReviewers || canManage || onProject.has(me.id) || reviewerRows.some((r) => r.profileId === me.id);
   const comments: ReviewComment[] = (
-    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string; at_seconds: number | null }[]
+    (commentData ?? []) as { id: string; parent_id: string | null; author_id: string | null; guest_id: string | null; internal: boolean; body: string; page: number | null; x: number | null; y: number | null; w: number | null; h: number | null; style: "box" | "highlight"; pin: number | null; resolved_at: string | null; created_at: string; at_seconds: number | null; category: string }[]
   ).map((c) => ({
     id: c.id,
     parent_id: c.parent_id,
@@ -129,6 +131,7 @@ export default async function ProofPage({
     resolved: !!c.resolved_at,
     when: formatTimestamp(c.created_at),
     at: c.at_seconds == null ? null : Number(c.at_seconds),
+    category: asCategory(c.category) ?? "general",
   }));
   const here = `/proofs/${id}`;
 
@@ -192,6 +195,7 @@ export default async function ProofPage({
               people={people.filter((p) => p.active && p.id !== me.id).map((p) => ({ id: p.id, name: p.full_name, email: p.email }))}
               teams={teams.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, memberIds: t.member_ids }))}
               canInternal={guestRows.length > 0}
+              defaultCategory={myFocus}
             />
           ) : (
             <p className="p-6 text-sm text-stone-500">
@@ -207,7 +211,7 @@ export default async function ProofPage({
         <div className="grid gap-6 md:grid-cols-3">
           <section className="card p-4">
             <h2 className="mb-1 text-sm font-semibold">Reviewers</h2>
-            <p className="mb-3 text-xs text-stone-500">Reviewers comment. Reviewers &amp; Approvers also decide on the latest version.</p>
+            <p className="mb-3 text-xs text-stone-500">Reviewers comment. Reviewers &amp; Approvers also decide on the latest version. A focus (Audio, Visual…) is the default category for their comments.</p>
             <ProofReviewers
               proofId={proof.id}
               reviewers={reviewerRows}

@@ -26,6 +26,25 @@ export function timeLabel(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
+export type CommentCategory = "general" | "visual" | "audio" | "copy" | "technical" | "brand";
+
+export const COMMENT_CATEGORIES: { value: CommentCategory; label: string; tone: string; dot: string }[] = [
+  { value: "general", label: "General", tone: "bg-stone-100 text-stone-700", dot: "bg-stone-400" },
+  { value: "visual", label: "Visual", tone: "bg-violet-100 text-violet-900", dot: "bg-violet-500" },
+  { value: "audio", label: "Audio", tone: "bg-teal-100 text-teal-900", dot: "bg-teal-500" },
+  { value: "copy", label: "Copy/Text", tone: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  { value: "technical", label: "Technical", tone: "bg-sky-100 text-sky-900", dot: "bg-sky-500" },
+  { value: "brand", label: "Brand/Legal", tone: "bg-rose-100 text-rose-900", dot: "bg-rose-500" },
+];
+
+export const FOCUS_CATEGORIES = COMMENT_CATEGORIES.filter((c) => c.value !== "general");
+
+export function asCategory(v: unknown): CommentCategory | null {
+  return COMMENT_CATEGORIES.some((c) => c.value === v) ? (v as CommentCategory) : null;
+}
+
+export const categoryInfo = (v: string) => COMMENT_CATEGORIES.find((c) => c.value === v) ?? COMMENT_CATEGORIES[0];
+
 export type ProofStatus = "in_review" | "changes_requested" | "ready_for_signoff" | "approved";
 
 export const PROOF_STATUSES: { value: ProofStatus; label: string; tone: string }[] = [

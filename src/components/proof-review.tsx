@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addProofComment, deleteProofComment, replyProofComment, resolveProofComment } from "@/app/(app)/proofs/actions";
+import { addProofComment, deleteProofComment, replyProofComment, resolveProofComment, setProofCommentCategory } from "@/app/(app)/proofs/actions";
 import type { MentionPerson, MentionTeam } from "@/components/mention-composer";
 import { MentionTextarea, type MentionValue } from "@/components/mention-textarea";
 import { ProofViewer } from "@/components/proof-viewer";
-import { isVideo, timeLabel } from "@/lib/proofing";
+import { COMMENT_CATEGORIES, categoryInfo, isVideo, timeLabel, type CommentCategory } from "@/lib/proofing";
 
 export type ReviewComment = {
   id: string;
@@ -26,6 +26,7 @@ export type ReviewComment = {
   resolved: boolean;
   when: string;
   at?: number | null;
+  category: CommentCategory;
 };
 
 type Draft = { page: number; x: number; y: number; w?: number; h?: number; at?: number };
@@ -44,10 +45,12 @@ export type ReviewActions = {
     mentions?: string[],
     internal?: boolean,
     at?: number | null,
+    category?: CommentCategory,
   ) => Promise<Done>;
   reply: (parentId: string, body: string, mentions?: string[]) => Promise<Done>;
   resolve?: (id: string, resolved: boolean) => Promise<Done>;
   remove?: (id: string) => Promise<Done>;
+  retag?: (id: string, category: CommentCategory) => Promise<Done>;
 };
 
 export function ProofReview({
@@ -63,6 +66,7 @@ export function ProofReview({
   teams,
   actions,
   canInternal = false,
+  defaultCategory = "general",
 }: {
   versionId: string;
   url: string;
@@ -76,12 +80,14 @@ export function ProofReview({
   teams: MentionTeam[];
   actions?: ReviewActions;
   canInternal?: boolean;
+  defaultCategory?: CommentCategory;
 }) {
   const api: ReviewActions = actions ?? {
-    add: (page, x, y, body, box, mentions, internal, at) => addProofComment(versionId, page, x, y, body, box, mentions, internal, at),
+    add: (page, x, y, body, box, mentions, internal, at, category) => addProofComment(versionId, page, x, y, body, box, mentions, internal, at, category),
     reply: (parentId, body, mentions) => replyProofComment(versionId, parentId, body, mentions),
     resolve: (id, resolved) => resolveProofComment(id, resolved),
     remove: (id) => deleteProofComment(id),
+    retag: (id, category) => setProofCommentCategory(id, category),
   };
   const [internal, setInternal] = useState(false);
   const router = useRouter();
@@ -89,6 +95,8 @@ export function ProofReview({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [text, setText] = useState<MentionValue>(EMPTY);
   const [mark, setMark] = useState<Mark>("highlight");
+  const [category, setCategory] = useState<CommentCategory>(defaultCategory);
+  const [filter, setFilter] = useState<CommentCategory | "all">("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,8 +106,11 @@ export function ProofReview({
 
   const pins = comments.filter((c) => !c.parent_id).sort((a, b) => (a.pin ?? 0) - (b.pin ?? 0));
   const replies = (id: string) => comments.filter((c) => c.parent_id === id);
-  const shown = pins.filter((p) => showResolved || !p.resolved || p.id === selected);
+  const visible = pins.filter((p) => showResolved || !p.resolved || p.id === selected);
+  const shown = visible.filter((p) => filter === "all" || p.category === filter || p.id === selected);
   const openCount = pins.filter((p) => !p.resolved).length;
+  const chips = COMMENT_CATEGORIES.filter((c) => c.value === filter || visible.some((p) => p.category === c.value));
+  const openIn = (c: CommentCategory) => pins.filter((p) => !p.resolved && p.category === c).length;
 
   const run = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
     start(async () => {
@@ -180,6 +191,7 @@ export function ProofReview({
                     text.mentions,
                     canInternal && internal,
                     video ? (draft.at ?? time) : null,
+                    category,
                   ),
                 () => {
                   setDraft(null);
@@ -204,6 +216,14 @@ export function ProofReview({
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
               }}
             />
+            <label className="mt-2 flex items-center gap-2 text-xs text-stone-600">
+              Category
+              <select value={category} onChange={(e) => setCategory(e.target.value as CommentCategory)} className="input py-1 text-xs">
+                {COMMENT_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </label>
             {canInternal && (
               <label className="mt-2 flex items-center gap-1.5 text-xs text-stone-600">
                 <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
@@ -244,6 +264,7 @@ export function ProofReview({
                   setSelected(null);
                   setDraft({ page, x, y, w, h, at: video ? time : undefined });
                   setText(EMPTY);
+                  setCategory(filter === "all" ? defaultCategory : filter);
                 }
               : undefined
           }
@@ -280,6 +301,30 @@ export function ProofReview({
               ))}
             </div>
           )}
+          {chips.length > 1 && (
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Show comments by category">
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                aria-pressed={filter === "all"}
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${filter === "all" ? "bg-stone-900 text-white" : "border border-stone-300 text-stone-700 hover:bg-stone-50"}`}
+              >
+                All {openCount}
+              </button>
+              {chips.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setFilter(filter === c.value ? "all" : c.value)}
+                  aria-pressed={filter === c.value}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${filter === c.value ? "bg-stone-900 text-white" : "border border-stone-300 text-stone-700 hover:bg-stone-50"}`}
+                >
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${c.dot}`} />
+                  {c.label} {openIn(c.value)}
+                </button>
+              ))}
+            </div>
+          )}
           {pins.some((p) => p.resolved) && (
             <label className="mt-2 flex items-center gap-2 text-xs text-stone-600">
               <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
@@ -290,7 +335,9 @@ export function ProofReview({
         </div>
         <ol className="flex-1 overflow-y-auto">
           {shown.length === 0 && (
-            <li className="px-4 py-6 text-center text-sm text-stone-500">{pins.length ? "All comments are resolved." : "No comments yet."}</li>
+            <li className="px-4 py-6 text-center text-sm text-stone-500">
+              {!pins.length ? "No comments yet." : filter !== "all" && visible.length ? `No ${categoryInfo(filter).label} comments here.` : "All comments are resolved."}
+            </li>
           )}
           {shown.map((p) => (
             <li
@@ -313,6 +360,11 @@ export function ProofReview({
                     {p.guest && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900">Guest</span>}
                     {p.internal && <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">Internal</span>}
                   </p>
+                  <CategoryTag
+                    value={p.category}
+                    onChange={api.retag && (p.mine || canDeleteAny) ? (c) => run(() => api.retag!(p.id, c)) : undefined}
+                    disabled={pending}
+                  />
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-stone-900">{p.body}</p>
                   {replies(p.id).map((r) => (
                     <div key={r.id} className="mt-2 border-l-2 border-stone-200 pl-2">
@@ -355,6 +407,24 @@ export function ProofReview({
         </ol>
       </aside>
     </div>
+  );
+}
+
+function CategoryTag({ value, onChange, disabled }: { value: CommentCategory; onChange?: (c: CommentCategory) => void; disabled?: boolean }) {
+  const info = categoryInfo(value);
+  if (!onChange) return <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${info.tone}`}>{info.label}</span>;
+  return (
+    <select
+      aria-label="Comment category"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value as CommentCategory)}
+      className={`mt-1 cursor-pointer rounded border-0 py-0.5 pl-1.5 pr-6 text-[10px] font-semibold ${info.tone}`}
+    >
+      {COMMENT_CATEGORIES.map((c) => (
+        <option key={c.value} value={c.value}>{c.label}</option>
+      ))}
+    </select>
   );
 }
 
