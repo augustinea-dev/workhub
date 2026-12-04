@@ -10,7 +10,8 @@ import { ProofGuests, type GuestRow } from "@/components/proof-guests";
 import { Flash } from "@/components/ui";
 import { getPeople, getTeams, nameOf, sp } from "@/lib/data";
 import { formatDate, formatTimestamp } from "@/lib/dates";
-import { PROOF_BUCKET, proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
+import { proofFileUrl } from "@/lib/proof-files";
+import { proofingOn, proofStatus, sizeLabel, type Proof, type ProofVersion } from "@/lib/proofing";
 import { canManageWork } from "@/lib/roles";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +56,7 @@ export default async function ProofPage({
   const versions = [...proof.proof_versions].sort((a, b) => b.number - a.number);
   const wanted = Number.parseInt(sp(query.v) ?? "", 10);
   const version = versions.find((v) => v.number === wanted) ?? versions[0];
-  const { data: signed } = version ? await supabase.storage.from(PROOF_BUCKET).createSignedUrl(version.storage_path, 60 * 60) : { data: null };
+  const fileUrl = version ? await proofFileUrl(supabase, version) : null;
 
   const { data: commentData } = version
     ? await supabase.from("proof_comments").select("*").eq("version_id", version.id).order("created_at")
@@ -172,15 +173,16 @@ export default async function ProofPage({
             </nav>
             {version && (
               <span className="ml-auto text-xs text-stone-500">
-                {version.file_name} · {sizeLabel(version.size_bytes)} · {nameOf(people, version.created_by ?? "")}, {formatDate(version.created_at.slice(0, 10))}
+                <span title={version.dropbox_path ?? undefined}>{version.file_name}</span>
+                {version.dropbox_rev ? " (Dropbox)" : ""} · {sizeLabel(version.size_bytes)} · {nameOf(people, version.created_by ?? "")}, {formatDate(version.created_at.slice(0, 10))}
               </span>
             )}
           </div>
-          {version && signed?.signedUrl ? (
+          {version && fileUrl ? (
             <ProofReview
               key={version.id}
               versionId={version.id}
-              url={signed.signedUrl}
+              url={fileUrl}
               mime={version.mime_type}
               fileName={version.file_name}
               comments={comments}
@@ -192,7 +194,13 @@ export default async function ProofPage({
               canInternal={guestRows.length > 0}
             />
           ) : (
-            <p className="p-6 text-sm text-stone-500">This proof has no file yet.</p>
+            <p className="p-6 text-sm text-stone-500">
+              {!version
+                ? "This proof has no file yet."
+                : version.dropbox_rev
+                  ? "This file couldn't be loaded from Dropbox. Check that Dropbox is still connected on the Admin page, then refresh."
+                  : "The file couldn't be loaded. Refresh the page to try again."}
+            </p>
           )}
         </section>
 
@@ -239,7 +247,7 @@ export default async function ProofPage({
           )}
           {canUpload && (
             <section className="card p-4">
-              <h2 className="mb-1 text-sm font-semibold">Upload a new version</h2>
+              <h2 className="mb-1 text-sm font-semibold">Add a new version</h2>
               <p className="mb-3 text-xs text-stone-500">Earlier versions and their comments are kept. A new version sets the proof back to In review.</p>
               <ProofUpload taskId={proof.task.id} proofId={proof.id} />
             </section>

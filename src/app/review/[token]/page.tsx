@@ -3,7 +3,8 @@ import { GuestDecision } from "@/components/guest-decision";
 import { ProofReview, type ReviewComment } from "@/components/proof-review";
 import { formatTimestamp } from "@/lib/dates";
 import { guestFromToken, guestMentionPeople } from "@/lib/proof-guests";
-import { PROOF_BUCKET, proofStatus, type ProofStatus } from "@/lib/proofing";
+import { proofFileUrl } from "@/lib/proof-files";
+import { proofStatus, type ProofStatus } from "@/lib/proofing";
 import { createServiceClient } from "@/lib/supabase/service";
 import { guestAddComment, guestDecide, guestReply } from "../actions";
 
@@ -37,7 +38,7 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
   const { guest, proofId, closed } = access;
   const [{ data: proof }, { data: version }] = await Promise.all([
     db.from("proofs").select("title, status, task:tasks(project:projects(title, name, company:companies(name)))").eq("id", proofId).maybeSingle(),
-    db.from("proof_versions").select("id, number, storage_path, file_name, mime_type").eq("proof_id", proofId).order("number", { ascending: false }).limit(1).maybeSingle(),
+    db.from("proof_versions").select("id, number, storage_path, dropbox_rev, file_name, mime_type").eq("proof_id", proofId).order("number", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!proof || !version) {
     return (
@@ -46,8 +47,8 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
       </Shell>
     );
   }
-  const [{ data: signed }, { data: commentData }, { data: mine }, people] = await Promise.all([
-    db.storage.from(PROOF_BUCKET).createSignedUrl(version.storage_path, 60 * 60),
+  const [fileUrl, { data: commentData }, { data: mine }, people] = await Promise.all([
+    proofFileUrl(db, version),
     db
       .from("proof_comments")
       .select("id, parent_id, author_id, guest_id, body, page, x, y, w, h, style, pin, resolved_at, created_at, at_seconds, author:profiles!proof_comments_author_id_fkey(full_name), guest:proof_guests(name, company)")
@@ -102,10 +103,10 @@ export default async function GuestReviewPage({ params }: { params: Promise<{ to
         <span className="text-xs text-stone-500">Version {version.number} · reviewing as {guest.name}</span>
       </div>
       <section className="card min-w-0 overflow-hidden">
-        {signed?.signedUrl ? (
+        {fileUrl ? (
           <ProofReview
             versionId={version.id}
-            url={signed.signedUrl}
+            url={fileUrl}
             mime={version.mime_type}
             fileName={version.file_name}
             comments={comments}
